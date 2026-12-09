@@ -3,6 +3,12 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  define: {
+    // Versión que se ve en Sentry: el commit que Cloudflare está construyendo.
+    'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(
+      process.env.VITE_SENTRY_RELEASE || process.env.WORKERS_CI_COMMIT_SHA || '',
+    ),
+  },
   server: {
     port: 3000,
     proxy: {
