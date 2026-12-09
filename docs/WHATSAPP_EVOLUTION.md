@@ -7,7 +7,7 @@ Cada negocio vincula **su propio número de WhatsApp** escaneando un código QR 
 - Envía el **recordatorio** al **cliente** y al **profesional asignado** (N horas antes, el negocio lo elige).
 - Responde con el **bot de reservas por menús** (agendar, ver y cancelar citas) sin IA y sin costo.
 
-No usa Meta, plantillas ni n8n. El costo es $0 (solo el servidor gratis de Google Cloud).
+No usa Meta, plantillas ni n8n. El costo es $0 (un servidor gratis de Oracle Cloud).
 
 ```
                             sendText / QR (apikey)
@@ -30,11 +30,37 @@ Evolution API usa WhatsApp Web por debajo (no es la API oficial de Meta). WhatsA
 
 ## Paso a paso
 
-### 1. Servidor (la misma VM gratis de Google Cloud)
+### 1. Servidor gratis en Oracle Cloud (recomendado)
 
-Sigue los pasos 1 a 5 de *Servidor de n8n* en [`N8N_WHATSAPP.md`](N8N_WHATSAPP.md) para crear
-la VM e2-micro e instalar Docker. Crea un registro DNS `wa.tudominio.com` hacia la IP de la VM
-(o usa `wa.<ip-con-guiones>.sslip.io`). Luego:
+Oracle Cloud *Always Free* no cobra ni pide prepago (Google Cloud en Colombia exige un prepago
+de COP 85.000). Pide una tarjeta que funcione como crédito solo para verificar: hace una
+retención temporal que el banco libera en 3 a 5 días.
+
+1. Crea la cuenta en <https://www.oracle.com/es/cloud/free/>. La **región de inicio** no se puede
+   cambiar después: elige la más cercana que aparezca (por ejemplo Bogotá, si está).
+2. **Menú → Compute → Instances → Create instance**:
+   - Imagen: **Canonical Ubuntu 24.04**.
+   - Shape: **Ampere → VM.Standard.A1.Flex** con 1 OCPU y 6 GB (gratis). Si dice que no hay
+     capacidad, prueba otro *Availability domain*, reintenta más tarde, o usa
+     **VM.Standard.E2.1.Micro** (AMD, 1 GB, también gratis).
+   - Red: deja la VCN que crea por defecto con **IP pública** asignada.
+   - **Add SSH keys → Generate a key pair** y descarga la llave privada.
+3. En la instancia: **Primary VNIC → Subnet → Security List → Add Ingress Rules**:
+   origen `0.0.0.0/0`, TCP, puertos destino `80,443`.
+4. Entra por SSH (`ssh -i llave.key ubuntu@IP`) o con **Cloud Shell** de Oracle y ejecuta:
+   ```bash
+   git clone https://github.com/Parca15/bookflow.git && cd bookflow
+   bash deploy/n8n/setup-vm.sh   # Docker, swap si hace falta y abre 80/443 en iptables
+   exit                          # vuelve a entrar para usar docker sin sudo
+   ```
+   El script muestra la IP y el dominio `wa.<ip-con-guiones>.sslip.io` que puedes usar.
+
+<details><summary>Alternativa: VM e2-micro de Google Cloud</summary>
+
+Sigue los pasos 1 a 5 de *Servidor de n8n* en [`N8N_WHATSAPP.md`](N8N_WHATSAPP.md).
+</details>
+
+Luego, en la VM:
 
 ```bash
 cd bookflow/deploy/n8n
