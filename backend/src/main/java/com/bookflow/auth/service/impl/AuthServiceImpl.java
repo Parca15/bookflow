@@ -17,7 +17,9 @@ import com.bookflow.common.exception.ResourceNotFoundException;
 import com.bookflow.company.entity.Company;
 import com.bookflow.company.repository.CompanyRepository;
 import lombok.RequiredArgsConstructor;
+import com.bookflow.auth.security.LoginAttemptService;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -38,16 +40,17 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
+    private final LoginAttemptService loginAttemptService;
 
     @Override
     public AuthResponse register(RegisterRequest request) {
 
-        if (userRepository.existsByCompanyIdAndEmail(
-            request.getCompanyId(),
-            request.getEmail()
-        )) {
+        // El login es solo con email, así que el email debe ser único en todo el
+        // sistema. Si se repitiera en otra empresa, findByEmail encontraría dos
+        // usuarios y ninguno de los dos podría volver a entrar.
+        if (userRepository.existsByEmail(request.getEmail())) {
             throw new ResourceAlreadyExistsException(
-                "Ya existe un usuario con ese email en la empresa."
+                "Ya existe un usuario con ese email."
             );
         }
 
@@ -124,13 +127,21 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public AuthResponse login(LoginRequest request) {
 
-        Authentication authentication =
-            authenticationManager.authenticate(
+        loginAttemptService.checkAllowed(request.getEmail());
+
+        Authentication authentication;
+        try {
+            authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                     request.getEmail(),
                     request.getPassword()
                 )
             );
+        } catch (AuthenticationException e) {
+            loginAttemptService.loginFailed(request.getEmail());
+            throw e;
+        }
+        loginAttemptService.loginSucceeded(request.getEmail());
 
         String token =
             jwtTokenProvider.generateToken(authentication);

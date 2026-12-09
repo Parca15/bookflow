@@ -18,6 +18,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final int MAX_REQUESTS_PER_MINUTE = 30;
     private static final int LOGIN_MAX_REQUESTS = 5;
     private static final long WINDOW_MS = 60_000;
+    // Por encima de este tamaño se borran los contadores vencidos, para que el
+    // mapa no crezca sin límite (una entrada por IP y ruta).
+    private static final int CLEANUP_THRESHOLD = 10_000;
 
     private final ConcurrentHashMap<String, RequestCounter> requestCounts = new ConcurrentHashMap<>();
 
@@ -32,6 +35,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         int limit = path.contains("/auth/login") ? LOGIN_MAX_REQUESTS : MAX_REQUESTS_PER_MINUTE;
 
+        long now = System.currentTimeMillis();
+        if (requestCounts.size() > CLEANUP_THRESHOLD) {
+            requestCounts.values().removeIf(c -> c.isExpired(now));
+        }
+
         RequestCounter counter = requestCounts.computeIfAbsent(
             clientIp + ":" + path,
             k -> new RequestCounter()
@@ -40,6 +48,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         if (!counter.tryAcquire(limit)) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
             response.getWriter().write(
                 "{\"error\":\"Demasiadas solicitudes. Intenta de nuevo en un minuto.\"}"
             );
@@ -49,10 +58,22 @@ public class RateLimitFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private String getClientIp(HttpServletRequest request) {
+    /**
+     * IP real del cliente. En Render el tráfico entra por Cloudflare, que siempre
+     * reescribe CF-Connecting-IP con la IP que se conectó. El primer valor de
+     * X-Forwarded-For, en cambio, lo puede poner el propio cliente: confiar en él
+     * permitía saltarse el límite de login cambiando esa cabecera en cada intento.
+     * Sin Cloudflare (local, docker) se usa la última IP que añadió el proxy.
+     */
+    static String getClientIp(HttpServletRequest request) {
+        String cfIp = request.getHeader("CF-Connecting-IP");
+        if (cfIp != null && !cfIp.isBlank()) {
+            return cfIp.trim();
+        }
         String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
+        if (xForwardedFor != null && !xForwardedFor.isBlank()) {
+            String[] parts = xForwardedFor.split(",");
+            return parts[parts.length - 1].trim();
         }
         return request.getRemoteAddr();
     }
@@ -60,6 +81,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static class RequestCounter {
         private volatile long windowStart = System.currentTimeMillis();
         private final AtomicInteger count = new AtomicInteger(0);
+
+        boolean isExpired(long now) {
+            return now - windowStart > WINDOW_MS;
+        }
 
         boolean tryAcquire(int maxRequests) {
             long now = System.currentTimeMillis();
