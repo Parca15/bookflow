@@ -11,12 +11,12 @@ services:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
       - key: DB_URL
-        value: jdbc:postgresql://ep-rough-bird-axvzpu6t-pooler.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require
+        sync: false
       - key: DB_USERNAME
-        value: neondb_owner
+        sync: false
       - key: DB_PASSWORD
-        value: npg_LEHY0ubn3NZC
+        sync: false
       - key: JWT_SECRET
-        value: bookflowSecretKeyForJwt2026ProductionMin32Chars!!
+        sync: false
       - key: CORS_ORIGINS
         value: https://bookflow.h6cy6knypg.workers.dev,http://localhost:5173

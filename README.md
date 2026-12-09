@@ -4,7 +4,7 @@ Sistema de gestión integral para salones de belleza y barberías. Multi-empresa
 
 [![Java](https://img.shields.io/badge/Java-21-ED8B00?style=flat&logo=openjdk&logoColor=white)](https://openjdk.org/projects/jdk/21/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.4-6DB33F?style=flat&logo=springboot&logoColor=white)](https://spring.io/projects/spring-boot)
-[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev/)
+[![React](https://img.shields.io/badge/React-18-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=flat&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -32,7 +32,7 @@ Sistema de gestión integral para salones de belleza y barberías. Multi-empresa
 ### Frontend
 - **Componentes reutilizables**: Modal, LoadingSpinner, ErrorBoundary
 - **Lazy Loading**: Carga optimizada de páginas con React.lazy
-- **Animaciones**: Transiciones suaves con Framer Motion
+- **Animaciones**: Transiciones suaves con Motion
 - **Ruta 404**: Página de error personalizada
 
 ## Stack Tecnológico
@@ -45,7 +45,7 @@ Sistema de gestión integral para salones de belleza y barberías. Multi-empresa
 | Framework | Spring Boot 3.5.4 |
 | Base de datos | PostgreSQL 17 |
 | ORM | Spring Data JPA, Hibernate |
-| Migraciones | Flyway (V1-V18) |
+| Migraciones | Flyway (V1-V22) |
 | Seguridad | Spring Security, JWT, @PreAuthorize |
 | API Docs | Springdoc OpenAPI |
 | Testing | JUnit 5, Mockito |
@@ -54,13 +54,13 @@ Sistema de gestión integral para salones de belleza y barberías. Multi-empresa
 
 | Componente | Tecnología |
 |------------|------------|
-| Framework | React 19 |
+| Framework | React 18 |
 | Bundler | Vite 6 |
-| Routing | React Router DOM 7 |
+| Routing | React Router DOM 6 |
 | HTTP Client | Axios |
-| Estilos | Tailwind CSS 4 |
+| Estilos | Tailwind CSS 3 |
 | Iconos | Lucide React |
-| Animaciones | Framer Motion |
+| Animaciones | Motion |
 | PDF | html2pdf.js |
 | Fechas | date-fns |
 
@@ -88,7 +88,7 @@ Sistema de gestión integral para salones de belleza y barberías. Multi-empresa
 
 - Java 21+
 - Maven 3.9+
-- Node.js 18+
+- Node.js 20+
 - Docker (para PostgreSQL)
 - Git
 
@@ -142,6 +142,8 @@ El frontend estará disponible en: `http://localhost:5173`
 | Email | admin@bookflow.com |
 | Contraseña | Admin123 |
 
+> Estas credenciales son solo para desarrollo local. En cualquier despliegue público cambia la contraseña del administrador después del primer inicio de sesión.
+
 ## Estructura del Proyecto
 
 ```
@@ -169,7 +171,7 @@ bookflow/
 │   │   ├── payment/        # Pagos
 │   │   ├── promotion/      # Promociones
 │   │   └── report/         # Reportes diarios/mensuales
-│   └── src/main/resources/db/migration/  # Flyway V1-V18
+│   └── src/main/resources/db/migration/  # Flyway V1-V22
 ├── frontend/
 │   ├── src/
 │   │   ├── components/     # Componentes reutilizables
@@ -327,7 +329,7 @@ bookflow/
 
 | Variable | Descripción | Default |
 |----------|-------------|---------|
-| `JWT_SECRET` | Secreto para tokens JWT (mín. 32 chars) | (ver .env.example) |
+| `JWT_SECRET` | Secreto para tokens JWT (mín. 32 chars). Obligatorio fuera del perfil `dev` | Solo en `dev` |
 | `CORS_ORIGINS` | Orígenes permitidos (separados por coma) | `http://localhost:3000,http://localhost:5173` |
 | `VITE_API_URL` | URL del backend para el frontend | `http://localhost:8080` |
 

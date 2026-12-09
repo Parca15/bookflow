@@ -10,7 +10,7 @@ public interface RoleService {
 
     List<RoleResponse> getAllRoles(Long companyId, Long requestUserId);
 
-    RoleResponse getRoleById(Long id);
+    RoleResponse getRoleById(Long id, Long requestUserId);
 
     RoleResponse createRole(Long companyId, CreateRoleRequest request, Long requestUserId);
 

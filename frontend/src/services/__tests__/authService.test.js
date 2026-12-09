@@ -16,6 +16,17 @@ describe('authService', () => {
     vi.clearAllMocks()
   })
 
+  describe('me', () => {
+    it('calls GET /auth/me', async () => {
+      api.get.mockResolvedValue({ data: { email: 'a@b.com', status: 'ACTIVE' } })
+
+      const result = await authService.me()
+
+      expect(api.get).toHaveBeenCalledWith('/api/v1/auth/me')
+      expect(result.data.status).toBe('ACTIVE')
+    })
+  })
+
   describe('login', () => {
     it('calls POST with credentials', async () => {
       api.post.mockResolvedValue({ data: { token: 'abc123' } })

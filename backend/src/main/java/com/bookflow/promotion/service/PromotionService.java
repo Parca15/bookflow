@@ -52,4 +52,6 @@ public interface PromotionService {
     );
 
     Promotion incrementUsedCount(Promotion promotion);
+
+    Promotion decrementUsedCount(Promotion promotion);
 }
