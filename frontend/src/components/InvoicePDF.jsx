@@ -39,7 +39,7 @@ export default function InvoicePDF({ appointment, client, company, services, pay
           </button>
         </div>
 
-        <div id="invoice-content" className="bg-white text-gray-900 p-6 rounded-xl mb-4">
+        <div id="invoice-content" className="force-light bg-white text-gray-900 p-6 rounded-xl mb-4">
           <div className="text-center border-b-2 border-gray-200 pb-4 mb-6">
             <h2 className="text-2xl font-bold text-blue-600 mb-1">
               {company?.businessName || 'BookFlow'}

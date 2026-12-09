@@ -28,15 +28,31 @@ const navLabels = () => screen.getAllByRole('link').map((a) => a.textContent.tri
 describe('Layout', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
     cashService.getOpen.mockResolvedValue({ data: null })
   })
 
   it('shows every module when the user has no explicit permissions', async () => {
     mockUser({ permissions: [] })
+    const user = userEvent.setup()
     renderWithProviders(<Layout />)
     await waitFor(() => expect(cashService.getOpen).toHaveBeenCalledWith(3))
+    // Administración empieza plegada: solo se ven los módulos del día a día
+    expect(navLabels()).toEqual(['Dashboard', 'Calendario', 'Caja', 'Clientes', 'Gastos'])
+
+    await user.click(screen.getByRole('button', { name: 'Administración' }))
+
     expect(navLabels()).toEqual(expect.arrayContaining(['Dashboard', 'Calendario', 'Caja', 'Reportes', 'Roles']))
     expect(navLabels()).toHaveLength(12)
+    expect(localStorage.getItem('bookflow-menu-admin-open')).toBe('1')
+  })
+
+  it('opens the admin group by itself when the current page belongs to it', async () => {
+    mockUser({ permissions: [] })
+    renderWithProviders(<Layout />, { route: '/reports' })
+    await waitFor(() => expect(cashService.getOpen).toHaveBeenCalled())
+    expect(screen.getByRole('button', { name: 'Administración' })).toHaveAttribute('aria-expanded', 'true')
+    expect(navLabels()).toContain('Roles')
   })
 
   it('only shows the modules the user has permission for', async () => {
@@ -50,7 +66,8 @@ describe('Layout', () => {
     mockUser({ role: 'MANAGER', roleLevel: 50 })
     renderWithProviders(<Layout />)
     expect(await screen.findByText('Ana Pérez')).toBeInTheDocument()
-    expect(screen.getByText('Gerente · Nivel 50')).toBeInTheDocument()
+    expect(screen.getByText('Gerente')).toBeInTheDocument()
+    expect(screen.queryByText(/Nivel/)).not.toBeInTheDocument()
   })
 
   it('logs out and goes to /login when the cash register is closed', async () => {

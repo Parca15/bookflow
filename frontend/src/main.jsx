@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import { prefetchPage } from './pageLoaders'
 import './index.css'
 
 // Abrir la conexión con la API (DNS + TLS) mientras se descarga el resto de la app,
@@ -15,6 +16,11 @@ if (apiUrl) {
     document.head.appendChild(link)
   } catch { /* URL inválida: no pasa nada */ }
 }
+
+// Empezar ya a descargar el código de la pantalla que se abrió, en paralelo con el
+// resto, en vez de esperar a que React llegue a esa ruta
+const firstSegment = '/' + (window.location.pathname.split('/')[1] || '')
+prefetchPage(localStorage.getItem('token') ? firstSegment : '/login')
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

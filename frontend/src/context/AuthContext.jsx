@@ -4,49 +4,43 @@ import api from '../services/api'
 
 const AuthContext = createContext(null)
 
+// Sesión guardada en este navegador (si la hay). Se lee una sola vez al arrancar.
+function readStoredSession() {
+  try {
+    const token = localStorage.getItem('token')
+    const user = JSON.parse(localStorage.getItem('user') || 'null')
+    if (token && user) return { token, user }
+  } catch { /* JSON dañado: se trata como sin sesión */ }
+  return { token: null, user: null }
+}
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [token, setToken] = useState(localStorage.getItem('token'))
-  const [loading, setLoading] = useState(true)
+  // La app se muestra de inmediato con la sesión guardada y la valida con el servidor
+  // en segundo plano. Antes se esperaba la respuesta de /auth/me (1,5 s o más, y
+  // hasta ~30 s si el servidor estaba dormido) con la pantalla en blanco.
+  const [session] = useState(readStoredSession)
+  const [user, setUser] = useState(session.user)
+  const [token, setToken] = useState(session.token)
+
+  if (session.token && !api.defaults.headers.common['Authorization']) {
+    api.defaults.headers.common['Authorization'] = `Bearer ${session.token}`
+  }
 
   useEffect(() => {
-    const initAuth = async () => {
-      const storedToken = localStorage.getItem('token')
-      const storedUser = localStorage.getItem('user')
-
-      if (storedToken && storedUser) {
-        try {
-          api.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`
-          const parsedUser = JSON.parse(storedUser)
-
-          try {
-            const { data: freshUser } = await authService.me()
-
-            if (freshUser?.status === 'ACTIVE') {
-              setToken(storedToken)
-              setUser(parsedUser)
-            } else {
-              logout()
-            }
-          } catch (err) {
-            const status = err.response?.status
-            if (status === 401 || status === 403 || status === 404) {
-              // Token vencido, inválido o usuario eliminado
-              logout()
-            } else {
-              // Error de red o del servidor: mantener la sesión guardada
-              setToken(storedToken)
-              setUser(parsedUser)
-            }
-          }
-        } catch {
-          logout()
-        }
-      }
-      setLoading(false)
-    }
-
-    initAuth()
+    if (!session.token) return
+    let cancelled = false
+    authService.me()
+      .then(({ data: freshUser }) => {
+        if (!cancelled && freshUser?.status !== 'ACTIVE') logout()
+      })
+      .catch((err) => {
+        const status = err?.response?.status
+        // Token vencido, inválido o usuario eliminado. Con un error de red o del
+        // servidor se mantiene la sesión guardada.
+        if (!cancelled && (status === 401 || status === 403 || status === 404)) logout()
+      })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const login = async (email, password) => {
@@ -88,14 +82,6 @@ export function AuthProvider({ children }) {
 
   const hasMinimumLevel = (level) => {
     return (user?.roleLevel || 0) >= level
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-2 border-brand-500 border-t-transparent rounded-full" />
-      </div>
-    )
   }
 
   return (

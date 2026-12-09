@@ -5,13 +5,45 @@
     <!-- Sin esta etiqueta los celulares muestran la app como una página de escritorio
          de ~980px reducida, con texto diminuto y botones difíciles de tocar -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#F3F0EB" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="color-scheme" content="light" />
-    <title>BookFlow - Sistema de Gestión</title>
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="BookFlow: citas, caja, clientes y reportes para salones y barberías." />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="BookFlow" />
+    <title>BookFlow · Gestión para salones</title>
+    <!-- Aplicar el tema guardado antes de pintar, para no ver un destello blanco en modo oscuro -->
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('bookflow-theme');
+          if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          if (t === 'dark') {
+            document.documentElement.classList.add('dark');
+            document.querySelector('meta[name="theme-color"]').setAttribute('content', '#141210');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <!-- Pantalla inicial mínima: se ve de inmediato mientras baja el JavaScript -->
+    <style>
+      html { background: #FFFFFF; }
+      html.dark { background: #141210; }
+      #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+      #boot svg { width: 56px; height: 56px; animation: boot-pulse 1.2s ease-in-out infinite; }
+      @keyframes boot-pulse { 50% { transform: scale(0.92); opacity: 0.75; } }
+      @media (prefers-reduced-motion: reduce) { #boot svg { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot" aria-label="Cargando BookFlow" role="status">
+        <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#1C1917"/><rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="#F5EFE6" stroke-opacity="0.12" stroke-width="1.5"/><circle cx="32" cy="32" r="19" stroke="#F5EFE6" stroke-width="5"/><path d="M32 32V20M32 32l8.5 5" stroke="#E2683C" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="32" r="3.5" fill="#F5EFE6"/></svg>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

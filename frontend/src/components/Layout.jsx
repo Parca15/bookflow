@@ -4,8 +4,12 @@ import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { cashService } from '../services/cashService'
 import toast from 'react-hot-toast'
+import { format } from 'date-fns'
+import { es } from 'date-fns/locale'
 import LoadingSpinner from './LoadingSpinner'
 import { prefetchPage } from '../pageLoaders'
+import Logo, { LogoMark } from './Logo'
+import ThemeToggle from './ThemeToggle'
 import {
   LayoutDashboard,
   CalendarDays,
@@ -21,6 +25,7 @@ import {
   LogOut,
   Menu,
   X,
+  ChevronDown,
 } from 'lucide-react'
 
 const ROLE_LABELS = {
@@ -31,20 +36,24 @@ const ROLE_LABELS = {
   EMPLOYEE: 'Empleado',
 }
 
+// "Día a día" siempre a la vista; "Administración" se pliega para que el menú no
+// abrume (se abre sola si estás en una de esas páginas y recuerda si la dejaste abierta).
 const allNavItems = [
-  { to: '/', icon: LayoutDashboard, label: 'Dashboard', module: 'DASHBOARD' },
-  { to: '/calendar', icon: CalendarDays, label: 'Calendario', module: 'CALENDAR' },
-  { to: '/expenses', icon: TrendingDown, label: 'Gastos', module: 'EXPENSES' },
-  { to: '/cash', icon: Wallet, label: 'Caja', module: 'CASH_REGISTER' },
-  { to: '/clients', icon: Users, label: 'Clientes', module: 'CLIENTS' },
-  { to: '/catalog', icon: Scissors, label: 'Catálogo', module: 'CATALOG' },
-  { to: '/employees', icon: UserCog, label: 'Empleados', module: 'EMPLOYEES' },
-  { to: '/promotions', icon: Percent, label: 'Promociones', module: 'PROMOTIONS' },
-  { to: '/companies', icon: Building2, label: 'Empresas', module: 'COMPANIES' },
-  { to: '/users', icon: Users, label: 'Usuarios', module: 'USERS' },
-  { to: '/roles', icon: Shield, label: 'Roles', module: 'USERS' },
-  { to: '/reports', icon: BarChart3, label: 'Reportes', module: 'REPORTS' },
+  { to: '/', icon: LayoutDashboard, label: 'Dashboard', module: 'DASHBOARD', group: 'daily' },
+  { to: '/calendar', icon: CalendarDays, label: 'Calendario', module: 'CALENDAR', group: 'daily' },
+  { to: '/cash', icon: Wallet, label: 'Caja', module: 'CASH_REGISTER', group: 'daily' },
+  { to: '/clients', icon: Users, label: 'Clientes', module: 'CLIENTS', group: 'daily' },
+  { to: '/expenses', icon: TrendingDown, label: 'Gastos', module: 'EXPENSES', group: 'daily' },
+  { to: '/reports', icon: BarChart3, label: 'Reportes', module: 'REPORTS', group: 'admin' },
+  { to: '/catalog', icon: Scissors, label: 'Catálogo', module: 'CATALOG', group: 'admin' },
+  { to: '/employees', icon: UserCog, label: 'Empleados', module: 'EMPLOYEES', group: 'admin' },
+  { to: '/promotions', icon: Percent, label: 'Promociones', module: 'PROMOTIONS', group: 'admin' },
+  { to: '/companies', icon: Building2, label: 'Empresas', module: 'COMPANIES', group: 'admin' },
+  { to: '/users', icon: Users, label: 'Usuarios', module: 'USERS', group: 'admin' },
+  { to: '/roles', icon: Shield, label: 'Roles', module: 'USERS', group: 'admin' },
 ]
+
+const ADMIN_OPEN_KEY = 'bookflow-menu-admin-open'
 
 export default function Layout() {
   const { user, logout, hasPermission } = useAuth()
@@ -104,6 +113,39 @@ export default function Layout() {
     }
   }, [location.pathname])
 
+  const dailyItems = navItems.filter((i) => i.group === 'daily')
+  const adminItems = navItems.filter((i) => i.group === 'admin')
+  const inAdminPage = currentItem?.group === 'admin'
+  const [adminPref, setAdminPref] = useState(() => {
+    try { return localStorage.getItem(ADMIN_OPEN_KEY) === '1' } catch { return false }
+  })
+  const adminOpen = adminPref || inAdminPage
+  const toggleAdmin = () => {
+    const next = !adminOpen
+    setAdminPref(next)
+    try { localStorage.setItem(ADMIN_OPEN_KEY, next ? '1' : '0') } catch { /* sin almacenamiento */ }
+  }
+
+  const renderLink = ({ to, icon: Icon, label }) => (
+      <NavLink
+        key={to}
+        to={to}
+        end={to === '/'}
+        onClick={() => handleNavClick(to)}
+        onMouseEnter={() => prefetchPage(to)}
+        onFocus={() => prefetchPage(to)}
+        onTouchStart={() => prefetchPage(to)}
+        className={({ isActive }) =>
+          `sidebar-link relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-[15px] transition-colors duration-150 ${
+            isActive ? 'is-active font-semibold' : 'font-medium'
+          }`
+        }
+      >
+        <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
+        {label}
+      </NavLink>
+  )
+
   const handleLogout = async () => {
     if (cashOpen && cashOpen.status === 'OPEN') {
       toast.error('Debes cerrar la caja antes de cerrar sesión')
@@ -124,91 +166,88 @@ export default function Layout() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 material-solid flex flex-col transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:z-auto ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 sidebar-ink flex flex-col transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:z-auto ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
-        style={{ borderColor: 'var(--apple-border)' }}
       >
-        <div className="p-5 flex items-center justify-between" style={{ borderBottomColor: 'var(--apple-border)' }}>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-400 flex items-center justify-center shadow-lg" style={{ boxShadow: '0 4px 16px rgba(0,136,204,0.25)' }}>
-              <Scissors className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight">BookFlow</h1>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--apple-secondary)' }}>Sistema de Gestión</p>
-            </div>
-          </div>
+        <div className="px-5 pt-6 pb-5 flex items-center justify-between">
+          <Logo size={36} />
           <button
             onClick={() => setSidebarOpen(false)}
             aria-label="Cerrar menú"
-            className="lg:hidden p-2 rounded-lg hover:bg-apple-hover transition-colors"
-            style={{ color: 'var(--apple-secondary)' }}
+            className="lg:hidden p-2 rounded-lg hover:bg-apple-hover transition-colors text-apple-secondary"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          {navItems.map(({ to, icon: Icon, label }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              onClick={() => handleNavClick(to)}
-              onMouseEnter={() => prefetchPage(to)}
-              onFocus={() => prefetchPage(to)}
-              onTouchStart={() => prefetchPage(to)}
-               className={({ isActive }) =>
-                  `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${
-                    isActive
-                      ? 'bg-brand-500/15 text-brand-600'
-                      : 'hover:bg-apple-hover'
-                  }`
-               }
-              style={{ color: 'var(--apple-secondary)' }}
-            >
-              <Icon className="w-5 h-5 shrink-0" />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="p-4" style={{ borderTopColor: 'var(--apple-border)' }}>
+        {/* El día de un vistazo: fecha y estado de la caja */}
+        <div className="mx-4 mb-4 rounded-xl sidebar-panel px-3.5 py-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-apple-secondary first-letter:uppercase">
+            {format(new Date(), "EEEE d 'de' MMMM", { locale: es })}
+          </p>
           {showCashStatus && (
             <button
               type="button"
               onClick={() => navigate('/cash')}
-              className={`w-full mb-3 flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
-                isCashOpen ? 'bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20' : 'bg-amber-500/10 text-amber-700 hover:bg-amber-500/20'
-              }`}
+              className="mt-1.5 flex items-center gap-2 text-sm font-medium hover:underline"
             >
-              <span className={`w-2 h-2 rounded-full ${isCashOpen ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              <span className={`relative flex w-2 h-2`}>
+                {isCashOpen && <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-60" />}
+                <span className={`relative w-2 h-2 rounded-full ${isCashOpen ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+              </span>
               {isCashOpen ? 'Caja abierta' : 'Caja cerrada · Abrir'}
             </button>
           )}
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-400 flex items-center justify-center">
-              <span className="text-xs font-semibold text-white">
-                {user?.fullName?.charAt(0) || 'U'}
-              </span>
+        </div>
+
+        <nav className="flex-1 px-3 overflow-y-auto" aria-label="Menú principal">
+          <div className="space-y-0.5">
+            {dailyItems.map(renderLink)}
+          </div>
+          {adminItems.length > 0 && (
+            <div className="mt-6">
+              <button
+                type="button"
+                onClick={toggleAdmin}
+                aria-expanded={adminOpen}
+                aria-controls="menu-admin"
+                className="w-full flex items-center justify-between px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] rounded-lg text-apple-secondary hover:text-apple-text transition-colors"
+              >
+                Administración
+                <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${adminOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {adminOpen && (
+                <div id="menu-admin" className="mt-0.5 space-y-0.5 spring-fade">
+                  {adminItems.map(renderLink)}
+                </div>
+              )}
+            </div>
+          )}
+        </nav>
+
+        <div className="p-3 mt-2">
+          <div className="flex items-center gap-3 rounded-xl sidebar-panel p-2.5">
+            <div className="w-9 h-9 shrink-0 rounded-full sidebar-avatar flex items-center justify-center text-xs font-semibold">
+              {(user?.fullName || 'U').split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold truncate">{user?.fullName}</p>
-              <p className="text-xs" style={{ color: 'var(--apple-secondary)' }}>
+              <p className="text-xs truncate text-apple-secondary">
                 {user?.role ? (ROLE_LABELS[user.role] || user.role) : 'Sin rol'}
-                {user?.roleLevel ? ` · Nivel ${user.roleLevel}` : ''}
               </p>
             </div>
           </div>
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors hover:bg-surface-hover"
-            style={{ color: 'var(--apple-secondary)' }}
-          >
-            <LogOut className="w-4 h-4" />
-            Cerrar sesión
-          </button>
+          <div className="flex items-center justify-between mt-2 px-1">
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-apple-secondary hover:text-apple-text hover:bg-apple-hover transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+              Cerrar sesión
+            </button>
+            <ThemeToggle />
+          </div>
         </div>
       </aside>
 
@@ -224,9 +263,7 @@ export default function Layout() {
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <div className="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-brand-500 to-brand-400 flex items-center justify-center">
-              <Scissors className="w-4 h-4 text-white" />
-            </div>
+            <LogoMark size={30} />
             <span className="font-bold text-sm truncate">{currentItem?.label || 'BookFlow'}</span>
           </div>
           {showCashStatus && (
@@ -241,6 +278,7 @@ export default function Layout() {
               Caja
             </button>
           )}
+          <ThemeToggle />
         </div>
 
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">

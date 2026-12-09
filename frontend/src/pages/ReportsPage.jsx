@@ -240,7 +240,7 @@ export default function ReportsPage() {
       </div>
 
       {/* Contenido del reporte (se renderiza en el PDF) */}
-      <div ref={reportRef} className="bg-white p-6 rounded-2xl">
+      <div ref={reportRef} className="bg-[var(--apple-card)] border border-apple-border p-6 rounded-2xl">
         {/* Encabezado del PDF */}
         <div className="text-center mb-6 border-b border-gray-200 pb-4">
           <h2 className="text-xl font-bold">{company?.name || 'BookFlow'}</h2>
@@ -408,7 +408,7 @@ export default function ReportsPage() {
             </h3>
             <div className="max-h-64 overflow-y-auto">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-white">
+                <thead className="sticky top-0 bg-[var(--apple-card)]">
                   <tr className="text-gray-500 border-b border-gray-200">
                     <th className="text-left py-2">Día</th>
                     <th className="text-right py-2">Citas</th>

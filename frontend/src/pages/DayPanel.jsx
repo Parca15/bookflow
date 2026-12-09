@@ -93,7 +93,7 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                     {apt.services && apt.services.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-1">
                         {apt.services.map((s, i) => (
-                          <span key={i} className="text-xs text-apple-secondary bg-white/60 px-1.5 py-0.5 rounded">
+                          <span key={i} className="text-xs text-apple-secondary bg-[var(--apple-card)] px-1.5 py-0.5 rounded">
                             {s.catalogName}
                           </span>
                         ))}

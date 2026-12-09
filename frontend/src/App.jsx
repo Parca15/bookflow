@@ -1,9 +1,9 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
 import { AuthProvider } from './context/AuthContext'
 import QueryProvider from './providers/QueryProvider'
-import { AnimatePresence, motion } from 'motion/react'
+import { ThemeProvider } from './theme/ThemeContext'
 import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
 import LoadingSpinner from './components/LoadingSpinner'
@@ -27,22 +27,17 @@ const UsersPage = lazy(pageLoaders['/users'])
 const RolesPage = lazy(pageLoaders['/roles'])
 const NotFoundPage = lazy(pageLoaders['*'])
 
+// Entrada suave de cada página con CSS (antes usaba la librería motion, ~32 KB
+// comprimidos que se descargaban antes de mostrar nada)
 function PageTransition({ children }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
-    >
-      {children}
-    </motion.div>
-  )
+  const { pathname } = useLocation()
+  return <div key={pathname} className="page-enter">{children}</div>
 }
 
 function App() {
   return (
     <ErrorBoundary>
+      <ThemeProvider>
       <QueryProvider>
         <AuthProvider>
           <BrowserRouter>
@@ -55,23 +50,13 @@ function App() {
                 border: '1px solid var(--apple-border)',
                 borderRadius: '12px',
                 fontFamily: 'system-ui, -apple-system, sans-serif',
-                boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
+                boxShadow: 'var(--apple-shadow-lg)',
               },
             }}
           />
           <Suspense fallback={<LoadingSpinner />}>
-            <AnimatePresence mode="pop">
               <Routes>
-                <Route path="/login" element={
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
-                  >
-                    <LoginPage />
-                  </motion.div>
-                } />
+                <Route path="/login" element={<LoginPage />} />
                 <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
                   <Route index element={<PageTransition><DashboardPage /></PageTransition>} />
                   <Route path="appointments" element={<PageTransition><AppointmentsPage /></PageTransition>} />
@@ -90,11 +75,11 @@ function App() {
                   <Route path="*" element={<PageTransition><NotFoundPage /></PageTransition>} />
                 </Route>
               </Routes>
-            </AnimatePresence>
           </Suspense>
           </BrowserRouter>
         </AuthProvider>
       </QueryProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   )
 }
