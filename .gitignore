@@ -35,3 +35,6 @@ CLEANUP_PLAN.md
 
 # Secretos de la VM de n8n
 deploy/n8n/.env
+
+# Wrangler (Cloudflare) local
+.wrangler/
