@@ -1,0 +1,98 @@
+import { describe, it, expect } from 'vitest'
+import {
+  emptyAppointmentForm,
+  toggleId,
+  summarizeServices,
+  validateAppointmentForm,
+  buildAppointmentPayload,
+  missingSetupMessage,
+} from '../appointmentForm'
+
+const catalog = [
+  { id: 1, name: 'Corte', price: 25000, durationMinutes: 30 },
+  { id: 2, name: 'Tinte', price: '80000.50', durationMinutes: '90' },
+  { id: 3, name: 'Barba', price: null, durationMinutes: null },
+]
+
+describe('appointmentForm', () => {
+  it('builds an empty form with date and default start time', () => {
+    expect(emptyAppointmentForm('2026-12-09')).toEqual({
+      clientId: '', employeeId: '', appointmentDate: '2026-12-09', startTime: '09:00', notes: '', serviceIds: [],
+    })
+    expect(emptyAppointmentForm('2026-12-09', '14:30').startTime).toBe('14:30')
+  })
+
+  it('toggles ids without mutating the original list', () => {
+    const ids = [1, 2]
+    expect(toggleId(ids, 3)).toEqual([1, 2, 3])
+    expect(toggleId(ids, 1)).toEqual([2])
+    expect(ids).toEqual([1, 2])
+  })
+
+  describe('summarizeServices', () => {
+    it('sums price and duration of selected services', () => {
+      const { selectedServices, totalPrice, totalMinutes } = summarizeServices(catalog, [1, 2])
+      expect(selectedServices.map((s) => s.name)).toEqual(['Corte', 'Tinte'])
+      expect(totalPrice).toBeCloseTo(105000.5)
+      expect(totalMinutes).toBe(120)
+    })
+
+    it('treats missing price or duration as zero', () => {
+      const { totalPrice, totalMinutes } = summarizeServices(catalog, [3])
+      expect(totalPrice).toBe(0)
+      expect(totalMinutes).toBe(0)
+    })
+
+    it('returns zeros when nothing is selected', () => {
+      expect(summarizeServices(catalog, [])).toEqual({ selectedServices: [], totalPrice: 0, totalMinutes: 0 })
+    })
+  })
+
+  describe('validateAppointmentForm', () => {
+    const valid = { clientId: '1', employeeId: '2', serviceIds: [1] }
+
+    it('accepts a complete form', () => {
+      expect(validateAppointmentForm(valid)).toBeNull()
+    })
+
+    it('requires client, employee and at least one service, in that order', () => {
+      expect(validateAppointmentForm({ ...valid, clientId: '', employeeId: '' })).toBe('Selecciona el cliente')
+      expect(validateAppointmentForm({ ...valid, employeeId: '' })).toBe('Selecciona el empleado')
+      expect(validateAppointmentForm({ ...valid, serviceIds: [] })).toBe('Selecciona al menos un servicio')
+    })
+  })
+
+  describe('buildAppointmentPayload', () => {
+    it('converts ids to numbers and services to catalog references', () => {
+      const payload = buildAppointmentPayload({
+        clientId: '7', employeeId: '3', appointmentDate: '2026-12-10', startTime: '10:00',
+        notes: '  alérgico al tinte  ', serviceIds: [1, 2],
+      })
+      expect(payload).toEqual({
+        clientId: 7, employeeId: 3, appointmentDate: '2026-12-10', startTime: '10:00',
+        notes: 'alérgico al tinte', services: [{ catalogId: 1 }, { catalogId: 2 }],
+      })
+    })
+
+    it('sends null notes when blank', () => {
+      const payload = buildAppointmentPayload({
+        clientId: '1', employeeId: '1', appointmentDate: '2026-12-10', startTime: '10:00', notes: '   ', serviceIds: [1],
+      })
+      expect(payload.notes).toBeNull()
+    })
+  })
+
+  describe('missingSetupMessage', () => {
+    const base = { clients: [{}], employees: [{}], catalog: [{}] }
+
+    it('returns null when clients, employees and services exist', () => {
+      expect(missingSetupMessage(base)).toBeNull()
+    })
+
+    it('asks for the first missing piece', () => {
+      expect(missingSetupMessage({ ...base, clients: [] })).toMatch(/cliente/)
+      expect(missingSetupMessage({ ...base, employees: [] })).toMatch(/empleado/)
+      expect(missingSetupMessage({ ...base, catalog: [] })).toMatch(/catálogo/)
+    })
+  })
+})

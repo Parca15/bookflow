@@ -24,7 +24,7 @@ export default function CouponModal({
             <Ticket className="w-5 h-5 text-brand-600" />
             Cupón
           </h3>
-          <button onClick={onClose} className="text-apple-secondary hover:text-apple-text">
+          <button onClick={onClose} aria-label="Cerrar" className="text-apple-secondary hover:text-apple-text">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -84,7 +84,7 @@ export default function CouponModal({
           <form
             onSubmit={(e) => {
               e.preventDefault()
-              const code = e.target.code.value.trim()
+              const code = e.currentTarget.elements.code.value.trim()
               if (code) onApplyCoupon(code)
             }}
             className="space-y-4"
@@ -96,8 +96,8 @@ export default function CouponModal({
             </div>
 
             <div>
-              <label className="label">Código de cupón</label>
-              <input
+              <label className="label" htmlFor="coupon-code">Código de cupón</label>
+              <input id="coupon-code"
                 type="text"
                 name="code"
                 className="input-field uppercase"

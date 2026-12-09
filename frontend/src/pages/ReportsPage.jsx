@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { reportService } from '../services/reportService'
 import { companyService } from '../services/companyService'
-import { fmt } from '../utils/format'
+import { fmt, toLocalISODate } from '../utils/format'
 import {
   DollarSign,
   Calendar,
@@ -22,11 +22,17 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import html2pdf from 'html2pdf.js'
-
-const MONTHS = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-]
+import {
+  MONTHS,
+  PAYMENT_KEYS,
+  EXPENSE_KEYS,
+  getPeriodLabel,
+  maxOf,
+  barPercent,
+  reportFilename,
+  shiftDate,
+  shiftMonth,
+} from './reportHelpers'
 
 const methodIcons = {
   cashPayments: DollarSign,
@@ -59,7 +65,7 @@ const methodLabels = {
 export default function ReportsPage() {
   const { user } = useAuth()
   const [view, setView] = useState('daily')
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0])
+  const [date, setDate] = useState(toLocalISODate())
   const [year, setYear] = useState(new Date().getFullYear())
   const [month, setMonth] = useState(new Date().getMonth() + 1)
   const [report, setReport] = useState(null)
@@ -105,31 +111,15 @@ export default function ReportsPage() {
   }
 
   const r = report
-  const periodLabel = view === 'daily'
-    ? new Date(date + 'T12:00:00').toLocaleDateString('es-CO', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-    : `${MONTHS[month - 1]} ${year}`
-
-  const maxPayment = Math.max(
-    r?.cashPayments || 0,
-    r?.cardPayments || 0,
-    r?.transferPayments || 0,
-    r?.otherPayments || 0,
-    1
-  )
-
-  const maxExpense = Math.max(
-    r?.cashExpenses || 0,
-    r?.cardExpenses || 0,
-    r?.transferExpenses || 0,
-    r?.otherExpenses || 0,
-    1
-  )
+  const periodLabel = getPeriodLabel(view, date, year, month)
+  const maxPayment = maxOf(r, PAYMENT_KEYS)
+  const maxExpense = maxOf(r, EXPENSE_KEYS)
 
   const handleDownloadPDF = async () => {
     if (!reportRef.current) return
     setDownloading(true)
     try {
-      const filename = `reporte-${view === 'daily' ? date : `${year}-${String(month).padStart(2, '0')}`}.pdf`
+      const filename = reportFilename(view, date, year, month)
       const opt = {
         margin: [10, 10, 10, 10],
         filename,
@@ -190,11 +180,8 @@ export default function ReportsPage() {
         {view === 'daily' ? (
           <div className="flex items-center gap-2">
             <button
-              onClick={() => {
-                const d = new Date(date + 'T12:00:00')
-                d.setDate(d.getDate() - 1)
-                setDate(d.toISOString().split('T')[0])
-              }}
+              onClick={() => setDate(shiftDate(date, -1))}
+              aria-label="Día anterior"
               className="btn-secondary px-2 py-2"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -206,11 +193,8 @@ export default function ReportsPage() {
               className="input-field max-w-xs"
             />
             <button
-              onClick={() => {
-                const d = new Date(date + 'T12:00:00')
-                d.setDate(d.getDate() + 1)
-                setDate(d.toISOString().split('T')[0])
-              }}
+              onClick={() => setDate(shiftDate(date, 1))}
+              aria-label="Día siguiente"
               className="btn-secondary px-2 py-2"
             >
               <ChevronRight className="w-4 h-4" />
@@ -220,9 +204,10 @@ export default function ReportsPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => {
-                if (month === 1) { setMonth(12); setYear(year - 1) }
-                else { setMonth(month - 1) }
+                const prev = shiftMonth(year, month, -1)
+                setYear(prev.year); setMonth(prev.month)
               }}
+              aria-label="Mes anterior"
               className="btn-secondary px-2 py-2"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -242,9 +227,10 @@ export default function ReportsPage() {
             />
             <button
               onClick={() => {
-                if (month === 12) { setMonth(1); setYear(year + 1) }
-                else { setMonth(month + 1) }
+                const next = shiftMonth(year, month, 1)
+                setYear(next.year); setMonth(next.month)
               }}
+              aria-label="Mes siguiente"
               className="btn-secondary px-2 py-2"
             >
               <ChevronRight className="w-4 h-4" />
@@ -323,10 +309,10 @@ export default function ReportsPage() {
             Ingresos por método de pago
           </h3>
           <div className="space-y-2">
-            {['cashPayments', 'cardPayments', 'transferPayments', 'otherPayments'].map((key) => {
+            {PAYMENT_KEYS.map((key) => {
               const Icon = methodIcons[key]
               const value = r?.[key] || 0
-              const pct = maxPayment > 0 ? (value / maxPayment) * 100 : 0
+              const pct = barPercent(value, maxPayment)
               return (
                 <div key={key}>
                   <div className="flex items-center justify-between mb-1">
@@ -362,7 +348,7 @@ export default function ReportsPage() {
               { key: 'otherExpenses', label: 'Otro', color: 'text-purple-600', bg: 'bg-purple-500' },
             ].map(({ key, label, color, bg }) => {
               const value = r?.[key] || 0
-              const pct = maxExpense > 0 ? (value / maxExpense) * 100 : 0
+              const pct = barPercent(value, maxExpense)
               return (
                 <div key={key}>
                   <div className="flex items-center justify-between mb-1">

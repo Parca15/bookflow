@@ -16,7 +16,15 @@ import CreateAppointmentModal from './CreateAppointmentModal'
 import PaymentModal from './PaymentModal'
 import CouponModal from './CouponModal'
 import { clientName } from './calendarHelpers'
-import { formatNumberWithDots, parseFormattedNumber } from '../utils/format'
+import {
+  emptyAppointmentForm,
+  toggleId,
+  summarizeServices,
+  validateAppointmentForm,
+  buildAppointmentPayload,
+  missingSetupMessage,
+} from './appointmentForm'
+import { formatNumberWithDots, parseFormattedNumber, toLocalISODate } from '../utils/format'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, format, addMonths } from 'date-fns'
@@ -48,11 +56,8 @@ export default function CalendarPage() {
   const [isPayFull, setIsPayFull] = useState(false)
   const [savingCoupon, setSavingCoupon] = useState(false)
 
-  const todayStr = new Date().toISOString().split('T')[0]
-  const [createForm, setCreateForm] = useState({
-    clientId: '', employeeId: '', appointmentDate: todayStr,
-    startTime: '09:00', notes: '', serviceIds: [],
-  })
+  const todayStr = toLocalISODate()
+  const [createForm, setCreateForm] = useState(() => emptyAppointmentForm(todayStr))
 
   const [paymentForm, setPaymentForm] = useState({ amount: '', paymentMethod: 'CASH', notes: '' })
   const [payments, setPayments] = useState([])
@@ -136,34 +141,25 @@ export default function CalendarPage() {
   const selectedDayApts = getAppointmentsForDate(selectedDate)
 
   const openCreateForm = (date) => {
-    if (clients.length === 0) return toast.error('Primero registra un cliente')
-    if (employees.length === 0) return toast.error('Primero registra un empleado')
-    if (catalog.length === 0) return toast.error('Primero crea servicios en el catálogo')
-    const dateStr = format(date, 'yyyy-MM-dd')
-    setCreateForm({ clientId: '', employeeId: '', appointmentDate: dateStr, startTime: '09:00', notes: '', serviceIds: [] })
+    const missing = missingSetupMessage({ clients, employees, catalog })
+    if (missing) return toast.error(missing)
+    setCreateForm(emptyAppointmentForm(format(date, 'yyyy-MM-dd')))
     setShowCreateForm(true)
   }
 
   const toggleService = (id) => {
-    setCreateForm((f) => ({ ...f, serviceIds: f.serviceIds.includes(id) ? f.serviceIds.filter((x) => x !== id) : [...f.serviceIds, id] }))
+    setCreateForm((f) => ({ ...f, serviceIds: toggleId(f.serviceIds, id) }))
   }
 
-  const selectedServices = catalog.filter((c) => createForm.serviceIds.includes(c.id))
-  const totalPrice = selectedServices.reduce((acc, s) => acc + (parseFloat(s.price) || 0), 0)
-  const totalMinutes = selectedServices.reduce((acc, s) => acc + (parseInt(s.durationMinutes) || 0), 0)
+  const { selectedServices, totalPrice, totalMinutes } = summarizeServices(catalog, createForm.serviceIds)
 
   const handleCreate = async (e) => {
     e.preventDefault()
-    if (!createForm.clientId) return toast.error('Selecciona el cliente')
-    if (!createForm.employeeId) return toast.error('Selecciona el empleado')
-    if (createForm.serviceIds.length === 0) return toast.error('Selecciona al menos un servicio')
+    const error = validateAppointmentForm(createForm)
+    if (error) return toast.error(error)
     setSavingCreate(true)
     try {
-      await appointmentService.create(user.companyId, {
-        clientId: parseInt(createForm.clientId), employeeId: parseInt(createForm.employeeId),
-        appointmentDate: createForm.appointmentDate, startTime: createForm.startTime,
-        notes: createForm.notes.trim() || null, services: createForm.serviceIds.map((id) => ({ catalogId: id })),
-      })
+      await appointmentService.create(user.companyId, buildAppointmentPayload(createForm))
       toast.success('Cita creada')
       setShowCreateForm(false)
       loadData()

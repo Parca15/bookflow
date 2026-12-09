@@ -1,12 +1,13 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { Toaster } from 'react-hot-toast'
-import { AuthProvider, useAuth } from './context/AuthContext'
+import { AuthProvider } from './context/AuthContext'
 import QueryProvider from './providers/QueryProvider'
 import { AnimatePresence, motion } from 'motion/react'
 import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
 import LoadingSpinner from './components/LoadingSpinner'
+import PrivateRoute from './components/PrivateRoute'
 
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
@@ -36,13 +37,6 @@ function PageTransition({ children }) {
       {children}
     </motion.div>
   )
-}
-
-function PrivateRoute({ children }) {
-  const { token, user } = useAuth()
-  if (!token) return <Navigate to="/login" />
-  if (!user) return <LoadingSpinner />
-  return children
 }
 
 function App() {
