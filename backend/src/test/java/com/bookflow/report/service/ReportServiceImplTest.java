@@ -66,6 +66,7 @@ class ReportServiceImplTest {
         payment.setAppointment(appointment);
         payment.setAmount(new BigDecimal("50000"));
         payment.setPaymentMethod(PaymentMethod.CASH);
+        payment.setPaymentDate(LocalDate.now().atTime(10, 30));
 
         client = new Client();
         client.setId(10L);

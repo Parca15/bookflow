@@ -1,12 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { appointmentService } from '../services/appointmentService'
-import { clientService } from '../services/clientService'
-import { employeeService } from '../services/employeeService'
-import { catalogService } from '../services/catalogService'
 import { paymentService } from '../services/paymentService'
-import { companyService } from '../services/companyService'
 import { cashService } from '../services/cashService'
 import InvoicePDF from '../components/InvoicePDF'
 import LoadingSpinner from '../components/LoadingSpinner'
@@ -32,6 +29,7 @@ import { es } from 'date-fns/locale'
 
 export default function CalendarPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const queryClient = useQueryClient()
 
   const [currentDate, setCurrentDate] = useState(new Date())
@@ -118,11 +116,11 @@ export default function CalendarPage() {
   const loadReferenceData = async () => {
     try {
       const [clientRes, empRes, catRes, compRes, cashRes] = await Promise.allSettled([
-        clientService.getAll(user.companyId),
-        employeeService.getAll(user.companyId),
-        catalogService.getAll(user.companyId),
-        companyService.getById(user.companyId),
-        cashService.getOpen(user.companyId),
+        cachedApi.clients(user.companyId),
+        cachedApi.employees(user.companyId),
+        cachedApi.catalog(user.companyId),
+        cachedApi.company(user.companyId),
+        cachedApi.cashOpen(user.companyId),
       ])
       if (clientRes.status === 'fulfilled') {
         const list = clientRes.value.data || []

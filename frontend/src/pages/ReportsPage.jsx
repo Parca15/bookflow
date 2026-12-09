@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { reportService } from '../services/reportService'
-import { companyService } from '../services/companyService'
 import { fmt, toLocalISODate } from '../utils/format'
 import {
   DollarSign,
@@ -64,6 +64,7 @@ const methodLabels = {
 
 export default function ReportsPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const [view, setView] = useState('daily')
   const [date, setDate] = useState(toLocalISODate())
   const [year, setYear] = useState(new Date().getFullYear())
@@ -103,7 +104,7 @@ export default function ReportsPage() {
 
   const loadCompany = async () => {
     try {
-      const { data } = await companyService.getById(user.companyId)
+      const { data } = await cachedApi.company(user.companyId)
       setCompany(data)
     } catch (e) {
       // Silently fail - company data is not critical for reports

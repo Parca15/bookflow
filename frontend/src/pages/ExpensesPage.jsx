@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { expenseService } from '../services/expenseService'
-import { cashService } from '../services/cashService'
 import { fmt, methodLabels, formatNumberWithDots, parseFormattedNumber, toLocalISODate, matchesSearch } from '../utils/format'
 import { categoryLabels } from './expenseCategories'
 import { BentoStatCard } from '../components/BentoCard'
@@ -18,6 +18,7 @@ const PAYABLE = []  // expenses no tienen estados payable como citas
 
 export default function ExpensesPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const [expenses, setExpenses] = useState([])
   const [cashOpen, setCashOpen] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -42,7 +43,7 @@ export default function ExpensesPage() {
     try {
       const [expRes, cashRes] = await Promise.allSettled([
         expenseService.getAll(user.companyId),
-        cashService.getOpen(user.companyId),
+        cachedApi.cashOpen(user.companyId),
       ])
       if (expRes.status === 'fulfilled') setExpenses(expRes.value.data || [])
       if (cashRes.status === 'fulfilled') setCashOpen(cashRes.value.data)

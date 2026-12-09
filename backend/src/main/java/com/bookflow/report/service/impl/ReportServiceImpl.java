@@ -331,10 +331,14 @@ public class ReportServiceImpl implements ReportService {
         LocalDateTime monthStartDt = monthStart.atStartOfDay();
         LocalDateTime monthEndDt = monthEnd.plusDays(1).atStartOfDay().minusNanos(1);
 
-        List<Payment> todayPayments =
-            paymentRepository.findAllByCompanyIdAndPaymentDateBetween(companyId, todayStart, todayEnd);
+        // Una sola consulta: los pagos de hoy salen de los del mes (hoy está dentro del mes).
         List<Payment> monthPayments =
             paymentRepository.findAllByCompanyIdAndPaymentDateBetween(companyId, monthStartDt, monthEndDt);
+        List<Payment> todayPayments = monthPayments.stream()
+            .filter(p -> p.getPaymentDate() != null
+                && !p.getPaymentDate().isBefore(todayStart)
+                && !p.getPaymentDate().isAfter(todayEnd))
+            .toList();
 
         // 1 query for expenses (month range covers today too)
         List<Expense> monthExpenses = expenseRepository

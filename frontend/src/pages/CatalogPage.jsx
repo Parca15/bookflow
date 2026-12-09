@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { catalogService } from '../services/catalogService'
 import { fmt, formatNumberWithDots, parseFormattedNumber, matchesSearch } from '../utils/format'
@@ -22,6 +23,7 @@ const EMPTY_FORM = { name: '', price: '', durationMinutes: '' }
 
 export default function CatalogPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const [confirm, confirmDialog] = useConfirm()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -92,9 +94,11 @@ export default function CatalogPage() {
     try {
       if (editing) {
         await catalogService.update(user.companyId, editing.id, payload)
+        cachedApi.invalidate('catalog', user.companyId)
         toast.success('Servicio actualizado')
       } else {
         await catalogService.create(user.companyId, payload)
+        cachedApi.invalidate('catalog', user.companyId)
         toast.success('Servicio creado')
       }
       setShowForm(false)
@@ -110,6 +114,7 @@ export default function CatalogPage() {
     if (!(await confirm({ title: 'Desactivar servicio', message: `¿Desactivar "${item.name}"? Podrás reactivarlo después.`, confirmText: 'Desactivar' }))) return
     try {
       await catalogService.delete(user.companyId, item.id)
+      cachedApi.invalidate('catalog', user.companyId)
       toast.success('Servicio desactivado')
       loadItems()
     } catch (err) {
@@ -120,6 +125,7 @@ export default function CatalogPage() {
   const handleActivate = async (item) => {
     try {
       await catalogService.activate(user.companyId, item.id)
+      cachedApi.invalidate('catalog', user.companyId)
       toast.success('Servicio reactivado')
       loadItems()
     } catch (err) {

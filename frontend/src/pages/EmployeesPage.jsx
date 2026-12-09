@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { employeeService } from '../services/employeeService'
 import { BentoCard } from '../components/BentoCard'
@@ -31,6 +32,7 @@ const DAY_LABELS = {
 
 export default function EmployeesPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const [confirm, confirmDialog] = useConfirm()
   const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
@@ -102,9 +104,11 @@ export default function EmployeesPage() {
     try {
       if (editing) {
         await employeeService.update(user.companyId, editing.id, payload)
+        cachedApi.invalidate('employees', user.companyId)
         toast.success('Empleado actualizado')
       } else {
         await employeeService.create(user.companyId, payload)
+        cachedApi.invalidate('employees', user.companyId)
         toast.success('Empleado creado')
       }
       setShowForm(false)
@@ -120,6 +124,7 @@ export default function EmployeesPage() {
     if (!(await confirm({ title: 'Desactivar empleado', message: `¿Desactivar a "${emp.name}"? Podrás reactivarlo después.`, confirmText: 'Desactivar' }))) return
     try {
       await employeeService.delete(user.companyId, emp.id)
+      cachedApi.invalidate('employees', user.companyId)
       toast.success('Empleado desactivado')
       loadEmployees()
     } catch (err) {
@@ -130,6 +135,7 @@ export default function EmployeesPage() {
   const handleActivate = async (emp) => {
     try {
       await employeeService.activate(user.companyId, emp.id)
+      cachedApi.invalidate('employees', user.companyId)
       toast.success('Empleado reactivado')
       loadEmployees()
     } catch (err) {
