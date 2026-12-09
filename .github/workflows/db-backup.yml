@@ -1,0 +1,189 @@
+# Copia de seguridad automática de la base de datos (Neon PostgreSQL).
+#
+# - Corre todos los días a las 08:00 UTC (03:00 en Colombia) y también a mano
+#   desde la pestaña Actions ("Run workflow").
+# - Hace pg_dump en formato custom, lo cifra con GPG (AES256) y lo sube a
+#   Oracle Object Storage (API compatible con S3, 20 GB gratis en Always Free).
+# - Verifica cada copia restaurándola en un Postgres temporal antes de subirla.
+# - Retención: copias diarias 14 días, copias mensuales (día 1) 12 meses.
+#
+# Secrets necesarios (Settings > Secrets and variables > Actions):
+#   NEON_BACKUP_DATABASE_URL   postgresql://usuario:clave@host-SIN-pooler/neondb?sslmode=require
+#   BACKUP_PASSPHRASE          frase larga para cifrar las copias (guárdala fuera de GitHub)
+#   OCI_S3_ACCESS_KEY_ID       Customer Secret Key de Oracle (Access Key)
+#   OCI_S3_SECRET_ACCESS_KEY   Customer Secret Key de Oracle (Secret)
+#   OCI_S3_ENDPOINT            https://<namespace>.compat.objectstorage.<region>.oraclecloud.com
+#   OCI_S3_REGION              p. ej. us-ashburn-1
+#   OCI_S3_BUCKET              p. ej. bookflow-backups
+#
+# Ver docs/DATABASE_BACKUPS.md para configurar y restaurar.
+name: DB Backup
+
+on:
+  schedule:
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+env:
+  DAILY_RETENTION_DAYS: 14
+  MONTHLY_RETENTION_DAYS: 365
+
+jobs:
+  backup:
+    name: Dump, verify, encrypt and upload
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check required secrets
+        env:
+          NEON_BACKUP_DATABASE_URL: ${{ secrets.NEON_BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          OCI_S3_ACCESS_KEY_ID: ${{ secrets.OCI_S3_ACCESS_KEY_ID }}
+          OCI_S3_SECRET_ACCESS_KEY: ${{ secrets.OCI_S3_SECRET_ACCESS_KEY }}
+          OCI_S3_ENDPOINT: ${{ secrets.OCI_S3_ENDPOINT }}
+          OCI_S3_REGION: ${{ secrets.OCI_S3_REGION }}
+          OCI_S3_BUCKET: ${{ secrets.OCI_S3_BUCKET }}
+        run: |
+          missing=0
+          for name in NEON_BACKUP_DATABASE_URL BACKUP_PASSPHRASE OCI_S3_ACCESS_KEY_ID \
+                      OCI_S3_SECRET_ACCESS_KEY OCI_S3_ENDPOINT OCI_S3_REGION OCI_S3_BUCKET; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Falta el secret $name (ver docs/DATABASE_BACKUPS.md)"
+              missing=1
+            fi
+          done
+          exit $missing
+
+      - name: Install PostgreSQL client matching the server
+        env:
+          DATABASE_URL: ${{ secrets.NEON_BACKUP_DATABASE_URL }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          # El psql preinstalado basta para preguntar la versión del servidor.
+          server_major=$(psql "$DATABASE_URL" -XAtc "SELECT current_setting('server_version_num')::int / 10000")
+          # pg_dump y el Postgres de verificación usan la misma versión que el servidor.
+          echo "Servidor PostgreSQL $server_major"
+          echo "PG_MAJOR=$server_major" >> "$GITHUB_ENV"
+          sudo apt-get install -y -qq "postgresql-client-$server_major" > /dev/null
+          echo "/usr/lib/postgresql/$server_major/bin" >> "$GITHUB_PATH"
+
+      - name: Dump database
+        env:
+          DATABASE_URL: ${{ secrets.NEON_BACKUP_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          stamp=$(date -u +%Y-%m-%dT%H%M%SZ)
+          echo "BACKUP_NAME=bookflow-$stamp.dump" >> "$GITHUB_ENV"
+          pg_dump --version
+          pg_dump "$DATABASE_URL" \
+            --format=custom --compress=9 \
+            --no-owner --no-privileges \
+            --file="bookflow-$stamp.dump"
+          ls -lh "bookflow-$stamp.dump"
+
+      - name: Verify dump restores cleanly
+        env:
+          PGPASSWORD: verify
+        run: |
+          set -euo pipefail
+          pg_restore --list "$BACKUP_NAME" > /dev/null
+          docker run -d --name verify-db -e POSTGRES_PASSWORD=verify -e POSTGRES_DB=verify \
+            -p 5432:5432 "postgres:$PG_MAJOR" > /dev/null
+          for i in $(seq 1 30); do
+            pg_isready -h localhost -U postgres -q && break
+            sleep 2
+          done
+          pg_restore --host=localhost --username=postgres --dbname=verify \
+            --no-owner --no-privileges --exit-on-error "$BACKUP_NAME"
+          tables=$(psql -h localhost -U postgres -d verify -XAtc \
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")
+          echo "Tablas restauradas: $tables"
+          if [ "$tables" -lt 1 ]; then
+            echo "::error::La copia restaurada no tiene tablas"
+            exit 1
+          fi
+          {
+            echo "### Copia $BACKUP_NAME"
+            echo "| Tabla | Filas (aprox.) |"
+            echo "|---|---|"
+            psql -h localhost -U postgres -d verify -Xq -c "ANALYZE"
+            psql -h localhost -U postgres -d verify -XAtF '|' -c \
+              "SELECT relname, n_live_tup FROM pg_stat_user_tables ORDER BY relname" \
+              | sed 's/^/| /; s/$/ |/'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          gpg --batch --yes --pinentry-mode loopback \
+            --symmetric --cipher-algo AES256 \
+            --passphrase-fd 3 \
+            --output "$BACKUP_NAME.gpg" "$BACKUP_NAME" 3<<< "$BACKUP_PASSPHRASE"
+          sha256sum "$BACKUP_NAME.gpg" > "$BACKUP_NAME.gpg.sha256"
+          rm -f "$BACKUP_NAME"
+
+      - name: Upload to Oracle Object Storage
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.OCI_S3_REGION }}
+          S3_ENDPOINT: ${{ secrets.OCI_S3_ENDPOINT }}
+          S3_BUCKET: ${{ secrets.OCI_S3_BUCKET }}
+          # Oracle no acepta los checksums CRC que las versiones nuevas de la CLI de AWS envían por defecto.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          prefixes="daily"
+          if [ "$(date -u +%d)" = "01" ]; then prefixes="daily monthly"; fi
+          for prefix in $prefixes; do
+            for f in "$BACKUP_NAME.gpg" "$BACKUP_NAME.gpg.sha256"; do
+              aws s3 cp --endpoint-url "$S3_ENDPOINT" --only-show-errors \
+                "$f" "s3://$S3_BUCKET/$prefix/$f"
+            done
+            echo "Subida a s3://$S3_BUCKET/$prefix/$BACKUP_NAME.gpg"
+          done
+
+      - name: Apply retention
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.OCI_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.OCI_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.OCI_S3_REGION }}
+          S3_ENDPOINT: ${{ secrets.OCI_S3_ENDPOINT }}
+          S3_BUCKET: ${{ secrets.OCI_S3_BUCKET }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          prune() {
+            local prefix=$1 days=$2 cutoff
+            cutoff=$(date -u -d "-$days days" +%Y-%m-%d)
+            # Nunca borra la copia más reciente del prefijo, aunque sea vieja.
+            newest=$(aws s3 ls --endpoint-url "$S3_ENDPOINT" "s3://$S3_BUCKET/$prefix/" \
+              | awk '{print $4}' | grep '\.gpg$' | sort | tail -n 1 || true)
+            aws s3 ls --endpoint-url "$S3_ENDPOINT" "s3://$S3_BUCKET/$prefix/" \
+              | awk -v c="$cutoff" '$1 < c {print $4}' \
+              | while read -r key; do
+                  [ -z "$key" ] && continue
+                  [ "$key" = "$newest" ] && continue
+                  [ "$key" = "$newest.sha256" ] && continue
+                  echo "Borrando $prefix/$key (anterior a $cutoff)"
+                  aws s3 rm --endpoint-url "$S3_ENDPOINT" --only-show-errors "s3://$S3_BUCKET/$prefix/$key"
+                done
+          }
+          prune daily "$DAILY_RETENTION_DAYS"
+          prune monthly "$MONTHLY_RETENTION_DAYS"
