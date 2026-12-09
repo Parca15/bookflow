@@ -6,10 +6,19 @@ import { clientService } from '../services/clientService'
 import { employeeService } from '../services/employeeService'
 import { catalogService } from '../services/catalogService'
 import LoadingSpinner from '../components/LoadingSpinner'
+import { toLocalISODate } from '../utils/format'
 import WeeklyCalendar from './WeeklyCalendar'
 import AppointmentDetailModal from './AppointmentDetailModal'
 import CreateAppointmentModal from './CreateAppointmentModal'
-import { clientName, fmt, addMinutes, statusLabels, statusColors, START_HOUR, PX_PER_MIN, getSlot } from './appointmentsHelpers'
+import { clientName, statusLabels, statusColors, groupByDay, timeFromOffset } from './appointmentsHelpers'
+import {
+  emptyAppointmentForm,
+  toggleId,
+  summarizeServices,
+  validateAppointmentForm,
+  buildAppointmentPayload,
+  missingSetupMessage,
+} from './appointmentForm'
 import { Plus, ChevronLeft, ChevronRight, RotateCcw, Calendar } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { format, startOfWeek, addDays } from 'date-fns'
@@ -29,10 +38,8 @@ export default function AppointmentsPage() {
   const [anchorDate, setAnchorDate] = useState(new Date())
   const [showCreate, setShowCreate] = useState(false)
   const [savingCreate, setSavingCreate] = useState(false)
-  const todayStr = new Date().toISOString().split('T')[0]
-  const [createForm, setCreateForm] = useState({
-    clientId: '', employeeId: '', appointmentDate: todayStr, startTime: '09:00', notes: '', serviceIds: [],
-  })
+  const todayStr = toLocalISODate()
+  const [createForm, setCreateForm] = useState(() => emptyAppointmentForm(todayStr))
 
   const [selectedApt, setSelectedApt] = useState(null)
 
@@ -62,77 +69,33 @@ export default function AppointmentsPage() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
   const dateKey = (d) => format(d, 'yyyy-MM-dd')
 
-  const byDay = {}
-  appointments.forEach((apt) => {
-    const key = apt.appointmentDate
-    if (!byDay[key]) byDay[key] = []
-    byDay[key].push(apt)
-  })
-
-  Object.values(byDay).forEach((list) => {
-    list.sort((a, b) => (a.startTime || '').localeCompare(b.startTime || ''))
-    const lanes = []
-    list.forEach((apt) => {
-      const { sh, sm, duration } = getSlot(apt)
-      const start = sh * 60 + sm; const end = start + duration
-      let placed = false
-      for (let i = 0; i < lanes.length; i++) {
-        if (start >= lanes[i]) { apt._lane = i; lanes[i] = end; placed = true; break }
-      }
-      if (!placed) { apt._lane = lanes.length; lanes.push(end) }
-    })
-    list.forEach((apt) => {
-      const { sh, sm, duration } = getSlot(apt)
-      const start = sh * 60 + sm; const end = start + duration
-      let conc = 0
-      list.forEach((o) => {
-        const { sh: oh, sm: om, duration: od } = getSlot(o)
-        const os = oh * 60 + om; const oe = os + od
-        if (start < oe && os < end) conc++
-      })
-      apt._concurrency = conc
-    })
-  })
+  const byDay = groupByDay(appointments)
 
   const handleDayClick = (day, e) => {
     const rect = e.currentTarget.getBoundingClientRect()
-    const y = e.clientY - rect.top
-    const minutesFromStart = Math.max(0, Math.floor(y / PX_PER_MIN))
-    let hour = START_HOUR + Math.floor(minutesFromStart / 60)
-    let minute = minutesFromStart % 60
-    minute = minute < 30 ? 0 : 30
-    if (hour >= 21) hour = 20
-    openCreate(dateKey(day), `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`)
+    openCreate(dateKey(day), timeFromOffset(e.clientY - rect.top))
   }
 
   const openCreate = (prefillDate = todayStr, prefillTime = '09:00') => {
-    if (clients.length === 0) return toast.error('Primero registra un cliente')
-    if (employees.length === 0) return toast.error('Primero registra un empleado con horario')
-    if (catalog.length === 0) return toast.error('Primero crea servicios en el catálogo')
-    setCreateForm({ clientId: '', employeeId: '', appointmentDate: prefillDate, startTime: prefillTime, notes: '', serviceIds: [] })
+    const missing = missingSetupMessage({ clients, employees, catalog })
+    if (missing) return toast.error(missing)
+    setCreateForm(emptyAppointmentForm(prefillDate, prefillTime))
     setShowCreate(true)
   }
 
   const toggleService = (id) => {
-    setCreateForm((f) => ({ ...f, serviceIds: f.serviceIds.includes(id) ? f.serviceIds.filter((x) => x !== id) : [...f.serviceIds, id] }))
+    setCreateForm((f) => ({ ...f, serviceIds: toggleId(f.serviceIds, id) }))
   }
 
-  const selectedServices = catalog.filter((c) => createForm.serviceIds.includes(c.id))
-  const totalPrice = selectedServices.reduce((acc, s) => acc + (parseFloat(s.price) || 0), 0)
-  const totalMinutes = selectedServices.reduce((acc, s) => acc + (parseInt(s.durationMinutes) || 0), 0)
+  const { selectedServices, totalPrice, totalMinutes } = summarizeServices(catalog, createForm.serviceIds)
 
   const handleCreate = async (e) => {
     e.preventDefault()
-    if (!createForm.clientId) return toast.error('Selecciona el cliente')
-    if (!createForm.employeeId) return toast.error('Selecciona el empleado')
-    if (createForm.serviceIds.length === 0) return toast.error('Selecciona al menos un servicio')
+    const error = validateAppointmentForm(createForm)
+    if (error) return toast.error(error)
     setSavingCreate(true)
     try {
-      await appointmentService.create(user.companyId, {
-        clientId: parseInt(createForm.clientId), employeeId: parseInt(createForm.employeeId),
-        appointmentDate: createForm.appointmentDate, startTime: createForm.startTime,
-        notes: createForm.notes.trim() || null, services: createForm.serviceIds.map((id) => ({ catalogId: id })),
-      })
+      await appointmentService.create(user.companyId, buildAppointmentPayload(createForm))
       toast.success('Cita creada'); setShowCreate(false); loadData()
       queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
       queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })

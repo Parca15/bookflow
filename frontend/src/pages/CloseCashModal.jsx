@@ -10,15 +10,16 @@ export default function CloseCashModal({ isOpen, onClose, onConfirm, closingAmou
       <div className="bg-[var(--apple-card)] rounded-2xl border border-apple-border p-6 w-full max-w-md">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-xl font-semibold">Cerrar caja</h3>
-          <button onClick={onClose} className="text-apple-secondary hover:text-apple-text"><X className="w-5 h-5" /></button>
+          <button onClick={onClose} aria-label="Cerrar" className="text-apple-secondary hover:text-apple-text"><X className="w-5 h-5" /></button>
         </div>
         <div className="space-y-4">
           <div>
             <p className="text-base text-apple-secondary mb-2">
               Efectivo esperado: <span className="font-bold text-emerald-600">{fmt(expectedCash)}</span>
             </p>
-            <label className="label">Monto de cierre (efectivo fisico)</label>
+            <label className="label" htmlFor="closing-amount">Monto de cierre (efectivo físico)</label>
             <input
+              id="closing-amount"
               type="text"
               inputMode="numeric"
               className="input-field"

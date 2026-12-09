@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { fmt, clientName, addMinutes, statusColors, statusLabels, methodLabels } from '../format'
+import { fmt, clientName, addMinutes, statusColors, statusLabels, methodLabels, formatNumberWithDots, parseFormattedNumber, toLocalISODate } from '../format'
 
 describe('fmt', () => {
   it('formats COP currency', () => {
@@ -76,5 +76,35 @@ describe('methodLabels', () => {
     expect(methodLabels.CARD).toBe('Tarjeta')
     expect(methodLabels.TRANSFER).toBe('Transferencia')
     expect(methodLabels.OTHER).toBe('Otro')
+  })
+})
+
+describe('formatNumberWithDots', () => {
+  it('adds thousands separators and strips non-digits', () => {
+    expect(formatNumberWithDots('1234567')).toBe('1.234.567')
+    expect(formatNumberWithDots('$ 50.000')).toBe('50.000')
+    expect(formatNumberWithDots(0)).toBe('0')
+  })
+
+  it('returns empty string for empty input', () => {
+    expect(formatNumberWithDots('')).toBe('')
+    expect(formatNumberWithDots(null)).toBe('')
+    expect(formatNumberWithDots('abc')).toBe('')
+  })
+})
+
+describe('parseFormattedNumber', () => {
+  it('removes the dots so the value can be parsed', () => {
+    expect(parseFormattedNumber('1.234.567')).toBe('1234567')
+    expect(parseFloat(parseFormattedNumber(formatNumberWithDots('85000')))).toBe(85000)
+    expect(parseFormattedNumber('')).toBe('')
+  })
+})
+
+describe('toLocalISODate', () => {
+  it('uses the local calendar day, not UTC', () => {
+    // 9 de diciembre a las 23:30 hora local sigue siendo el 9, aunque en UTC ya sea el 10
+    expect(toLocalISODate(new Date(2026, 11, 9, 23, 30))).toBe('2026-12-09')
+    expect(toLocalISODate(new Date(2026, 0, 5, 0, 5))).toBe('2026-01-05')
   })
 })

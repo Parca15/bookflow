@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import Modal from './Modal'
 import { formatNumberWithDots, parseFormattedNumber } from '../utils/format'
 
 export default function PromptModal({ isOpen, onClose, onConfirm, title, label, type = 'text', placeholder = '', defaultValue = '' }) {
   const [value, setValue] = useState(defaultValue)
+  const inputId = useId()
 
   useEffect(() => {
     if (isOpen) {
@@ -38,10 +39,11 @@ export default function PromptModal({ isOpen, onClose, onConfirm, title, label, 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title || 'Ingresa un valor'}>
       <div className="space-y-4">
-        <label className="block text-sm font-medium text-[var(--apple-secondary)]">
+        <label htmlFor={inputId} className="block text-sm font-medium text-[var(--apple-secondary)]">
           {label}
         </label>
         <input
+          id={inputId}
           type="text"
           inputMode={type === 'number' ? 'numeric' : undefined}
           value={value}

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { expenseService } from '../services/expenseService'
 import { cashService } from '../services/cashService'
-import { fmt, methodLabels, formatNumberWithDots, parseFormattedNumber } from '../utils/format'
+import { fmt, methodLabels, formatNumberWithDots, parseFormattedNumber, toLocalISODate } from '../utils/format'
 import { categoryLabels } from './expenseCategories'
 import { BentoStatCard } from '../components/BentoCard'
 import {
@@ -78,7 +78,7 @@ export default function ExpensesPage() {
     }
   }
 
-  const todayStr = new Date().toISOString().slice(0, 10)
+  const todayStr = toLocalISODate()
   const todayTotal = expenses
     .filter((x) => String(x.expenseDate).startsWith(todayStr))
     .reduce((acc, x) => acc + (parseFloat(x.amount) || 0), 0)

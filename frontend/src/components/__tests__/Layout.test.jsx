@@ -1,0 +1,87 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { Route } from 'react-router-dom'
+import toast from 'react-hot-toast'
+import Layout from '../Layout'
+import { useAuth } from '../../context/AuthContext'
+import { cashService } from '../../services/cashService'
+import { renderWithProviders } from '../../test/renderWithProviders'
+
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }))
+vi.mock('../../services/cashService', () => ({ cashService: { getOpen: vi.fn() } }))
+vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
+
+const logout = vi.fn()
+
+const mockUser = (overrides = {}) => {
+  const user = { fullName: 'Ana Pérez', companyId: 3, role: 'RECEPTIONIST', roleLevel: 20, permissions: [], ...overrides }
+  useAuth.mockReturnValue({
+    user,
+    logout,
+    hasPermission: (m) => user.permissions.includes(m),
+  })
+}
+
+const navLabels = () => screen.getAllByRole('link').map((a) => a.textContent.trim())
+
+describe('Layout', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    cashService.getOpen.mockResolvedValue({ data: null })
+  })
+
+  it('shows every module when the user has no explicit permissions', async () => {
+    mockUser({ permissions: [] })
+    renderWithProviders(<Layout />)
+    await waitFor(() => expect(cashService.getOpen).toHaveBeenCalledWith(3))
+    expect(navLabels()).toEqual(expect.arrayContaining(['Dashboard', 'Calendario', 'Caja', 'Reportes', 'Roles']))
+    expect(navLabels()).toHaveLength(12)
+  })
+
+  it('only shows the modules the user has permission for', async () => {
+    mockUser({ permissions: ['CALENDAR', 'CASH_REGISTER'] })
+    renderWithProviders(<Layout />)
+    await waitFor(() => expect(cashService.getOpen).toHaveBeenCalled())
+    expect(navLabels()).toEqual(['Calendario', 'Caja'])
+  })
+
+  it('shows the user name and translated role', async () => {
+    mockUser({ role: 'MANAGER', roleLevel: 50 })
+    renderWithProviders(<Layout />)
+    expect(await screen.findByText('Ana Pérez')).toBeInTheDocument()
+    expect(screen.getByText('Gerente · Nivel 50')).toBeInTheDocument()
+  })
+
+  it('logs out and goes to /login when the cash register is closed', async () => {
+    mockUser()
+    const user = userEvent.setup()
+    renderWithProviders(<Layout />, { route: '/calendar' })
+    await waitFor(() => expect(cashService.getOpen).toHaveBeenCalled())
+
+    await user.click(screen.getByRole('button', { name: /Cerrar sesión/ }))
+
+    expect(logout).toHaveBeenCalled()
+    expect(screen.getByTestId('location')).toHaveTextContent('/login')
+  })
+
+  it('blocks logout while the cash register is open and sends the user to /cash', async () => {
+    mockUser()
+    cashService.getOpen.mockResolvedValue({ data: { id: 9, status: 'OPEN' } })
+    const user = userEvent.setup()
+    renderWithProviders(<Layout />, {
+      route: '/calendar',
+      extraRoutes: <Route path="/cash" element={<p>Página de caja</p>} />,
+      path: '/calendar',
+    })
+    await waitFor(() => expect(cashService.getOpen).toHaveBeenCalled())
+    // Esperar a que el estado de caja se actualice
+    await new Promise((r) => setTimeout(r, 0))
+
+    await user.click(screen.getByRole('button', { name: /Cerrar sesión/ }))
+
+    expect(logout).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('Debes cerrar la caja antes de cerrar sesión')
+    expect(screen.getByText('Página de caja')).toBeInTheDocument()
+  })
+})

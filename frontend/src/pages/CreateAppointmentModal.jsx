@@ -14,15 +14,15 @@ export default function CreateAppointmentModal({
       <div className="bg-[var(--apple-card)] rounded-2xl border border-apple-border p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-semibold text-lg">Nueva cita — {format(new Date(createForm.appointmentDate + 'T12:00:00'), "d 'de' MMMM", { locale: es })}</h3>
-          <button onClick={onClose} className="text-apple-secondary hover:text-apple-text">
+          <button onClick={onClose} aria-label="Cerrar" className="text-apple-secondary hover:text-apple-text">
             <X className="w-5 h-5" />
           </button>
         </div>
         <form onSubmit={onSave} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="label">Cliente</label>
-              <select
+              <label className="label" htmlFor="apt-client">Cliente</label>
+              <select id="apt-client"
                 className="input-field"
                 value={createForm.clientId}
                 onChange={(e) => setCreateForm({ ...createForm, clientId: e.target.value })}
@@ -35,8 +35,8 @@ export default function CreateAppointmentModal({
               </select>
             </div>
             <div>
-              <label className="label">Empleado</label>
-              <select
+              <label className="label" htmlFor="apt-employee">Empleado</label>
+              <select id="apt-employee"
                 className="input-field"
                 value={createForm.employeeId}
                 onChange={(e) => setCreateForm({ ...createForm, employeeId: e.target.value })}
@@ -52,8 +52,8 @@ export default function CreateAppointmentModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label className="label">Fecha</label>
-              <input
+              <label className="label" htmlFor="apt-date">Fecha</label>
+              <input id="apt-date"
                 type="date"
                 className="input-field"
                 value={createForm.appointmentDate}
@@ -63,8 +63,8 @@ export default function CreateAppointmentModal({
               />
             </div>
             <div>
-              <label className="label">Inicio</label>
-              <input
+              <label className="label" htmlFor="apt-start">Inicio</label>
+              <input id="apt-start"
                 type="time"
                 className="input-field"
                 value={createForm.startTime}
@@ -76,8 +76,8 @@ export default function CreateAppointmentModal({
           </div>
 
           <div>
-            <label className="label">Fin (estimado)</label>
-            <input
+            <label className="label" htmlFor="apt-end">Fin (estimado)</label>
+            <input id="apt-end"
               type="time"
               className="input-field"
               value={totalMinutes > 0 ? addMinutes(createForm.startTime, totalMinutes) : createForm.startTime}
@@ -113,8 +113,8 @@ export default function CreateAppointmentModal({
           </div>
 
           <div>
-            <label className="label">Notas (opcional)</label>
-            <input
+            <label className="label" htmlFor="apt-notes">Notas (opcional)</label>
+            <input id="apt-notes"
               type="text"
               className="input-field"
               value={createForm.notes}

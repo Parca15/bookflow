@@ -33,7 +33,7 @@ export default function PaymentModal({
           <h3 className="font-semibold text-lg">
             Cita #{appointment.id} — {clientMap[appointment.clientId] || `Cliente #${appointment.clientId}`}
           </h3>
-          <button onClick={onClose} className="text-apple-secondary hover:text-apple-text">
+          <button onClick={onClose} aria-label="Cerrar" className="text-apple-secondary hover:text-apple-text">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -78,8 +78,8 @@ export default function PaymentModal({
           <form onSubmit={handleSubmit} className="space-y-4 mb-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="label">{isPayFull ? 'Monto a pagar' : 'Monto del abono'}</label>
-                <input
+                <label className="label" htmlFor="pay-amount">{isPayFull ? 'Monto a pagar' : 'Monto del abono'}</label>
+                <input id="pay-amount"
                   type="text"
                   inputMode="numeric"
                   className="input-field"
@@ -91,8 +91,8 @@ export default function PaymentModal({
                 />
               </div>
               <div>
-                <label className="label">Método</label>
-                <select
+                <label className="label" htmlFor="pay-method">Método</label>
+                <select id="pay-method"
                   className="input-field"
                   value={paymentForm.paymentMethod}
                   onChange={(e) => setPaymentForm({ ...paymentForm, paymentMethod: e.target.value })}
@@ -105,8 +105,8 @@ export default function PaymentModal({
               </div>
             </div>
             <div>
-              <label className="label">Notas (opcional)</label>
-              <input
+              <label className="label" htmlFor="pay-notes">Notas (opcional)</label>
+              <input id="pay-notes"
                 type="text"
                 className="input-field"
                 value={paymentForm.notes}

@@ -81,6 +81,7 @@ export default function LoginPage() {
                   <input className="input-field pr-10" type={showPassword ? 'text' : 'password'} placeholder="••••••"
                     value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
                   <button type="button" onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                     className="absolute right-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--apple-secondary)' }}>
                     {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
