@@ -56,6 +56,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -465,5 +466,39 @@ class AppointmentServiceImplTest {
         appointmentService.removeCoupon(COMPANY_ID, 99L);
 
         verify(promotionService, never()).decrementUsedCount(any());
+    }
+
+    @Test
+    void findPageForPayments_payableAsksOnlyForAppointmentsWithBalance() {
+        when(appointmentRepository.findPageForPayments(eq(COMPANY_ID), any(), anyBoolean(), any()))
+            .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of()));
+
+        appointmentService.findPageForPayments(COMPANY_ID, "payable",
+            org.springframework.data.domain.PageRequest.of(2, 24));
+
+        verify(appointmentRepository).findPageForPayments(
+            COMPANY_ID,
+            List.of(AppointmentStatus.SCHEDULED, AppointmentStatus.COMPLETED),
+            true,
+            org.springframework.data.domain.PageRequest.of(2, 24));
+    }
+
+    @Test
+    void findPageForPayments_statusFilterDoesNotRequireBalance() {
+        when(appointmentRepository.findPageForPayments(eq(COMPANY_ID), any(), anyBoolean(), any()))
+            .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of()));
+
+        appointmentService.findPageForPayments(COMPANY_ID, "completed",
+            org.springframework.data.domain.PageRequest.of(0, 24));
+
+        verify(appointmentRepository).findPageForPayments(
+            COMPANY_ID, List.of(AppointmentStatus.COMPLETED), false,
+            org.springframework.data.domain.PageRequest.of(0, 24));
+    }
+
+    @Test
+    void findPageForPayments_rejectsUnknownFilter() {
+        assertThrows(IllegalArgumentException.class, () -> appointmentService.findPageForPayments(
+            COMPANY_ID, "whatever", org.springframework.data.domain.PageRequest.of(0, 24)));
     }
 }

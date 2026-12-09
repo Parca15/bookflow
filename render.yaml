@@ -18,6 +18,10 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
+      # Secreto compartido con el Worker de Cloudflare (proxy de /api). Opcional:
+      # pon el mismo valor como secreto PROXY_SHARED_SECRET del Worker.
+      - key: PROXY_SHARED_SECRET
+        sync: false
       - key: CORS_ORIGINS
         value: https://bookflow.h6cy6knypg.workers.dev
       # Integración con n8n (WhatsApp). Vacías = no se envían eventos.

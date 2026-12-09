@@ -38,6 +38,15 @@ automation:
   default-country-code: ${AUTOMATION_COUNTRY_CODE:57}
   reminder-hours-before: ${AUTOMATION_REMINDER_HOURS:24}
 
+# Sesión en cookie HttpOnly (ver SessionCookie).
+auth:
+  cookie:
+    secure: ${AUTH_COOKIE_SECURE:true}
+  # true = devolver también el JWT en el cuerpo del login (solo para clientes viejos).
+  expose-token: ${AUTH_EXPOSE_TOKEN:false}
+  # Secreto compartido con el Worker de Cloudflare que hace de proxy de /api.
+  proxy-secret: ${PROXY_SHARED_SECRET:}
+
 # Sentry (errores en producción, plan gratis). Sin SENTRY_DSN queda apagado,
 # así que en local y en los tests no envía nada.
 sentry:

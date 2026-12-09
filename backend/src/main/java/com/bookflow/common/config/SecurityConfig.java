@@ -42,6 +42,7 @@ public class SecurityConfig {
 
     private static final String[] PUBLIC_ENDPOINTS = {
         "/api/v1/auth/login",
+        "/api/v1/auth/logout",
         "/actuator/health",
         "/actuator/health/liveness",
         "/actuator/health/readiness",
@@ -125,10 +126,14 @@ public class SecurityConfig {
             HttpHeaders.AUTHORIZATION,
             HttpHeaders.CONTENT_TYPE,
             HttpHeaders.ACCEPT,
-            "X-Tenant-Id"
+            "X-Tenant-Id",
+            "X-Requested-With"
         ));
         configuration.setExposedHeaders(List.of(HttpHeaders.AUTHORIZATION));
         configuration.setAllowCredentials(true);
+        // El navegador guarda la respuesta del preflight (OPTIONS) por 2 horas;
+        // sin esto, cada llamada a la API hacía un viaje extra a Render.
+        configuration.setMaxAge(7200L);
 
         UrlBasedCorsConfigurationSource source =
             new UrlBasedCorsConfigurationSource();

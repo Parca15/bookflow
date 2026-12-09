@@ -1,5 +1,9 @@
 package com.bookflow.appointment.controller;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+
 import com.bookflow.appointment.dto.request.ApplyCouponRequest;
 import com.bookflow.appointment.dto.request.CreateAppointmentRequest;
 import com.bookflow.appointment.dto.request.UpdateAppointmentRequest;
@@ -108,6 +112,19 @@ public class AppointmentController {
                 companyId,
                 appointmentDate
             )
+        );
+    }
+
+    /** Citas para la pantalla de Pagos, paginadas (por defecto las que tienen saldo pendiente). */
+    @GetMapping("/company/{companyId}/paged")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN') or hasRole('MANAGER') or hasRole('RECEPTIONIST') or hasRole('EMPLOYEE')")
+    public ResponseEntity<Page<AppointmentResponse>> findPageForPayments(
+        @PathVariable Long companyId,
+        @RequestParam(defaultValue = "payable") String filter,
+        @PageableDefault(size = 24) Pageable pageable
+    ) {
+        return ResponseEntity.ok(
+            appointmentService.findPageForPayments(companyId, filter, pageable)
         );
     }
 

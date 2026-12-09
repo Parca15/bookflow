@@ -4,10 +4,12 @@ import userEvent from '@testing-library/user-event'
 import toast from 'react-hot-toast'
 import LoginPage from '../LoginPage'
 import { useAuth } from '../../context/AuthContext'
+import { authService } from '../../services/authService'
 import { renderWithProviders } from '../../test/renderWithProviders'
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('../../services/authService', () => ({ authService: { warmUp: vi.fn(() => Promise.resolve()) } }))
 
 const login = vi.fn()
 
@@ -90,5 +92,11 @@ describe('LoginPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ocultar contraseña' }))
     expect(password).toHaveAttribute('type', 'password')
+  })
+
+  it('wakes up the database while the form is being filled', () => {
+    useAuth.mockReturnValue({ login: vi.fn() })
+    renderWithProviders(<LoginPage />)
+    expect(authService.warmUp).toHaveBeenCalledTimes(1)
   })
 })
