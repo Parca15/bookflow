@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara una VM e2-micro de Google Cloud (Ubuntu o Debian) para correr n8n.
+# Prepara una VM e2-micro de Google Cloud (Ubuntu o Debian) para correr Evolution API (WhatsApp) y, si quieres, n8n.
 # Uso: bash deploy/n8n/setup-vm.sh
 set -euo pipefail
 
@@ -9,7 +9,7 @@ if ! command -v docker >/dev/null 2>&1; then
   sudo usermod -aG docker "$USER"
 fi
 
-# La e2-micro solo tiene 1 GB de RAM: 2 GB de swap evitan que n8n se caiga por memoria.
+# La e2-micro solo tiene 1 GB de RAM: 2 GB de swap evitan que Evolution o n8n se caigan por memoria.
 if ! swapon --show | grep -q /swapfile; then
   echo ">> Creando 2 GB de swap..."
   sudo fallocate -l 2G /swapfile

@@ -22,6 +22,7 @@ import {
   BarChart3,
   Building2,
   Shield,
+  Settings,
   LogOut,
   Menu,
   X,
@@ -51,6 +52,8 @@ const allNavItems = [
   { to: '/companies', icon: Building2, label: 'Empresas', module: 'COMPANIES', group: 'admin' },
   { to: '/users', icon: Users, label: 'Usuarios', module: 'USERS', group: 'admin' },
   { to: '/roles', icon: Shield, label: 'Roles', module: 'USERS', group: 'admin' },
+  // Solo administradores de un negocio (no depende de permisos por módulo).
+  { to: '/settings', icon: Settings, label: 'Configuración', roles: ['ADMIN', 'SUPER_ADMIN'], needsCompany: true, group: 'admin' },
 ]
 
 const ADMIN_OPEN_KEY = 'bookflow-menu-admin-open'
@@ -78,6 +81,7 @@ export default function Layout() {
   }
 
   const navItems = allNavItems.filter((item) => {
+    if (item.roles) return item.roles.includes(user?.role) && (!item.needsCompany || !!user?.companyId)
     if (!user?.permissions || user.permissions.length === 0) return true
     return hasPermission(item.module)
   })

@@ -325,7 +325,7 @@ public class WhatsappMenuBotService {
 
         void askName() {
             if (!profileName.isBlank()) {
-                buttons("¿A nombre de quién agendamos la cita? Toca el botón o escribe el nombre completo.",
+                buttons("¿A nombre de quién agendamos la cita? Elige la opción o escribe el nombre completo.",
                     List.of(new Option("name:profile", truncate("Usar " + firstWord(profileName), 20))));
             } else {
                 text("¿A nombre de quién agendamos la cita? Escribe el nombre completo.");

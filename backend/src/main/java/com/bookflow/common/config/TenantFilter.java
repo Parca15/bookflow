@@ -36,6 +36,8 @@ public class TenantFilter extends OncePerRequestFilter {
         "/api/v1/auth/login",
         // La API de n8n usa API key por empresa (ver automation.security), no usuarios.
         "/api/v1/integrations/",
+        // Webhook de Evolution API: lo protege un token secreto en la URL.
+        "/api/v1/webhooks/",
         "/v3/api-docs",
         "/swagger-ui"
     };

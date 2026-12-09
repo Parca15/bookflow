@@ -32,6 +32,14 @@ services:
         sync: false
       - key: AUTOMATION_TIMEZONE
         value: America/Bogota
+      # WhatsApp directo por Evolution API (deploy/n8n/docker-compose.yml).
+      # EVOLUTION_API_URL: https://<EVOLUTION_DOMAIN>
+      - key: EVOLUTION_API_URL
+        sync: false
+      - key: EVOLUTION_API_KEY
+        sync: false
+      - key: WHATSAPP_WEBHOOK_TOKEN
+        sync: false
       # Sentry (errores del backend). Vacía = no se envía nada. Ver docs/MONITORING.md
       - key: SENTRY_DSN
         sync: false

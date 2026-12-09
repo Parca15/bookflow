@@ -1,0 +1,116 @@
+package com.bookflow.automation.whatsapp;
+
+import com.bookflow.automation.whatsapp.WhatsappInboundService.InboundMessage;
+import com.fasterxml.jackson.databind.JsonNode;
+
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Optional;
+
+/** Lee los eventos del webhook global de Evolution API v2. */
+final class EvolutionWebhookParser {
+
+    /** Mensajes más viejos que esto (p. ej. la sincronización al vincular) no se responden. */
+    static final long MAX_AGE_SECONDS = 300;
+
+    private EvolutionWebhookParser() {
+    }
+
+    /** "messages.upsert", "MESSAGES_UPSERT" y "messages-upsert" quedan igual. */
+    static String eventName(JsonNode body) {
+        return body.path("event").asText("").toLowerCase(Locale.ROOT).replace('_', '.').replace('-', '.');
+    }
+
+    static Optional<InboundMessage> message(JsonNode body, Instant now) {
+        String instance = body.path("instance").asText(null);
+        JsonNode data = body.path("data");
+        // Algunas versiones mandan un arreglo de mensajes.
+        if (data.isArray()) {
+            data = data.isEmpty() ? data.path(0) : data.get(0);
+        }
+        JsonNode key = data.path("key");
+        if (instance == null || key.path("fromMe").asBoolean(false)) {
+            return Optional.empty();
+        }
+
+        String phone = phoneFrom(key, data);
+        if (phone == null) {
+            return Optional.empty();
+        }
+
+        long ts = data.path("messageTimestamp").asLong(0);
+        if (ts > 0 && now.getEpochSecond() - ts > MAX_AGE_SECONDS) {
+            return Optional.empty();
+        }
+
+        String text = textOf(data.path("message"));
+        if (text == null || text.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(new InboundMessage(
+            instance,
+            key.path("id").asText(null),
+            phone,
+            data.path("pushName").asText(null),
+            text.length() > 4096 ? text.substring(0, 4096) : text
+        ));
+    }
+
+    static Optional<WhatsappStatus> connectionState(JsonNode body) {
+        String state = body.path("data").path("state").asText(null);
+        return state == null ? Optional.empty() : Optional.of(EvolutionWhatsappProvider.mapState(state));
+    }
+
+    /**
+     * Número del cliente. Ignora grupos y estados. Si WhatsApp manda un identificador
+     * anónimo (@lid), usa el número real que Evolution agrega en remoteJidAlt / senderPn.
+     */
+    static String phoneFrom(JsonNode key, JsonNode data) {
+        String jid = key.path("remoteJid").asText("");
+        if (jid.endsWith("@g.us") || jid.endsWith("@broadcast") || jid.endsWith("@newsletter")) {
+            return null;
+        }
+        if (jid.endsWith("@s.whatsapp.net")) {
+            return digits(jid);
+        }
+        for (String candidate : new String[]{
+            key.path("remoteJidAlt").asText(""),
+            key.path("senderPn").asText(""),
+            data.path("senderPn").asText(""),
+        }) {
+            if (candidate.endsWith("@s.whatsapp.net")) {
+                return digits(candidate);
+            }
+        }
+        return null;
+    }
+
+    static String textOf(JsonNode message) {
+        if (message == null || message.isMissingNode()) {
+            return null;
+        }
+        String[][] paths = {
+            {"conversation"},
+            {"extendedTextMessage", "text"},
+            {"buttonsResponseMessage", "selectedDisplayText"},
+            {"listResponseMessage", "title"},
+            {"templateButtonReplyMessage", "selectedDisplayText"},
+            {"imageMessage", "caption"},
+        };
+        for (String[] path : paths) {
+            JsonNode node = message;
+            for (String p : path) {
+                node = node.path(p);
+            }
+            if (node.isTextual() && !node.asText().isBlank()) {
+                return node.asText().trim();
+            }
+        }
+        return null;
+    }
+
+    private static String digits(String jid) {
+        String d = jid.split("@")[0].split(":")[0].replaceAll("\\D", "");
+        return d.isEmpty() ? null : d;
+    }
+}

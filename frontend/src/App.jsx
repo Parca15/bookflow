@@ -25,6 +25,7 @@ const PromotionsPage = lazy(pageLoaders['/promotions'])
 const CompaniesPage = lazy(pageLoaders['/companies'])
 const UsersPage = lazy(pageLoaders['/users'])
 const RolesPage = lazy(pageLoaders['/roles'])
+const SettingsPage = lazy(pageLoaders['/settings'])
 const NotFoundPage = lazy(pageLoaders['*'])
 
 // Entrada suave de cada página con CSS (antes usaba la librería motion, ~32 KB
@@ -72,6 +73,7 @@ function App() {
                   <Route path="users" element={<PageTransition><UsersPage /></PageTransition>} />
                   <Route path="roles" element={<PageTransition><RolesPage /></PageTransition>} />
                   <Route path="reports" element={<PageTransition><ReportsPage /></PageTransition>} />
+                  <Route path="settings" element={<PageTransition><SettingsPage /></PageTransition>} />
                   <Route path="*" element={<PageTransition><NotFoundPage /></PageTransition>} />
                 </Route>
               </Routes>

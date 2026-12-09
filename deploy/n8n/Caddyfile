@@ -1,4 +1,12 @@
-# Caddy saca y renueva el certificado HTTPS de n8n automáticamente.
+# Caddy saca y renueva los certificados HTTPS automáticamente.
+
+# Evolution API (WhatsApp)
+{$EVOLUTION_DOMAIN} {
+	encode gzip
+	reverse_proxy evolution:8080
+}
+
+# n8n (opcional, docker compose --profile n8n). Sin N8N_DOMAIN queda en n8n.localhost.
 {$N8N_DOMAIN} {
 	encode gzip
 	reverse_proxy n8n:5678

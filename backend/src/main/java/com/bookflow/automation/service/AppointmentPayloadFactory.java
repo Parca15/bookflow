@@ -53,7 +53,8 @@ public class AppointmentPayloadFactory {
                 appointment.getCompany().getId(),
                 appointment.getCompany().getBusinessName(),
                 appointment.getCompany().getPhone(),
-                integration.getWhatsappPhoneNumberId()
+                integration.getWhatsappPhoneNumberId(),
+                appointment.getCompany().getAddress()
             ),
             new AppointmentEventPayload.Appointment(
                 appointment.getId(),
@@ -69,11 +70,12 @@ public class AppointmentPayloadFactory {
                     client.getPhone(),
                     PhoneNumbers.toWhatsapp(client.getPhone(), properties.getDefaultCountryCode())
                 ),
+                // El teléfono del profesional permite enviarle también el recordatorio.
                 new AppointmentEventPayload.Person(
                     employee.getId(),
                     employee.getName(),
-                    null,
-                    null
+                    employee.getPhone(),
+                    PhoneNumbers.toWhatsapp(employee.getPhone(), properties.getDefaultCountryCode())
                 ),
                 services,
                 total
