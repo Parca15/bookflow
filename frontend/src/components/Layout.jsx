@@ -6,6 +6,8 @@ import { cashService } from '../services/cashService'
 import toast from 'react-hot-toast'
 import LoadingSpinner from './LoadingSpinner'
 import { prefetchPage } from '../pageLoaders'
+import Logo, { LogoMark } from './Logo'
+import ThemeToggle from './ThemeToggle'
 import {
   LayoutDashboard,
   CalendarDays,
@@ -124,21 +126,13 @@ export default function Layout() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 material-solid flex flex-col transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static lg:z-auto ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 material-solid flex flex-col transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:z-auto ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
         style={{ borderColor: 'var(--apple-border)' }}
       >
-        <div className="p-5 flex items-center justify-between" style={{ borderBottomColor: 'var(--apple-border)' }}>
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-400 flex items-center justify-center shadow-lg" style={{ boxShadow: '0 4px 16px rgba(0,136,204,0.25)' }}>
-              <Scissors className="w-5 h-5 text-white" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight">BookFlow</h1>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--apple-secondary)' }}>Sistema de Gestión</p>
-            </div>
-          </div>
+        <div className="p-5 flex items-center justify-between border-b border-apple-border">
+          <Logo size={40} subtitle="Gestión para salones" />
           <button
             onClick={() => setSidebarOpen(false)}
             aria-label="Cerrar menú"
@@ -162,8 +156,8 @@ export default function Layout() {
                className={({ isActive }) =>
                   `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${
                     isActive
-                      ? 'bg-brand-500/15 text-brand-600'
-                      : 'hover:bg-apple-hover'
+                      ? 'bg-brand-500/15 !text-brand-700 font-semibold shadow-[inset_3px_0_0_rgb(var(--c-brand-500))]'
+                      : 'hover:bg-apple-hover hover:!text-[var(--apple-text)]'
                   }`
                }
               style={{ color: 'var(--apple-secondary)' }}
@@ -174,7 +168,7 @@ export default function Layout() {
           ))}
         </nav>
 
-        <div className="p-4" style={{ borderTopColor: 'var(--apple-border)' }}>
+        <div className="p-4 border-t border-apple-border">
           {showCashStatus && (
             <button
               type="button"
@@ -188,7 +182,7 @@ export default function Layout() {
             </button>
           )}
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-400 flex items-center justify-center">
+            <div className="w-9 h-9 shrink-0 rounded-full bg-gradient-to-br from-brand-500 to-coral-400 flex items-center justify-center">
               <span className="text-xs font-semibold text-white">
                 {user?.fullName?.charAt(0) || 'U'}
               </span>
@@ -201,14 +195,17 @@ export default function Layout() {
               </p>
             </div>
           </div>
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors hover:bg-surface-hover"
-            style={{ color: 'var(--apple-secondary)' }}
-          >
-            <LogOut className="w-4 h-4" />
-            Cerrar sesión
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleLogout}
+              className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors hover:bg-surface-hover"
+              style={{ color: 'var(--apple-secondary)' }}
+            >
+              <LogOut className="w-4 h-4" />
+              Cerrar sesión
+            </button>
+            <ThemeToggle />
+          </div>
         </div>
       </aside>
 
@@ -224,9 +221,7 @@ export default function Layout() {
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 min-w-0 flex-1">
-            <div className="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-brand-500 to-brand-400 flex items-center justify-center">
-              <Scissors className="w-4 h-4 text-white" />
-            </div>
+            <LogoMark size={30} />
             <span className="font-bold text-sm truncate">{currentItem?.label || 'BookFlow'}</span>
           </div>
           {showCashStatus && (
@@ -241,6 +236,7 @@ export default function Layout() {
               Caja
             </button>
           )}
+          <ThemeToggle />
         </div>
 
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">

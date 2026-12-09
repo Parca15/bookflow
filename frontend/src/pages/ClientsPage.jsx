@@ -257,7 +257,7 @@ export default function ClientsPage() {
       <Pagination page={page} totalPages={totalPages} onPageChange={(p) => loadClients(p)} />
 
       {showForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3" style={{ backgroundColor: 'rgba(30,30,46,0.06)' }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/50 modal-backdrop-enter">
           <div className="absolute inset-0" onClick={() => { setShowForm(false); setEditingClient(null) }} />
           <div className="relative material-modal p-3 w-full max-w-md shadow-apple-lg max-h-[90vh] overflow-y-auto z-10">
             <div className="flex items-center justify-between mb-4">

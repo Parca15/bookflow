@@ -60,7 +60,7 @@ export default function MonthCalendar({ monthAnchor, setMonthAnchor, aptCounts }
               {count > 0 && (
                 <span
                   className="mt-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full text-white min-w-[20px]"
-                  style={{ backgroundColor: `rgba(0, 136, 204, ${0.3 + intensity * 0.5})` }}
+                  style={{ backgroundColor: `rgb(var(--c-brand-500) / ${0.3 + intensity * 0.5})` }}
                 >
                   {count}
                 </span>

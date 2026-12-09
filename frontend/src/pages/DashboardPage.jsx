@@ -13,6 +13,21 @@ import { TopServices, RecentAppointments } from './ServiceCards'
 import MonthCalendar from './MonthCalendar'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
+import { Link } from 'react-router-dom'
+import { CalendarPlus, Wallet, UserPlus } from 'lucide-react'
+
+function greeting(date = new Date()) {
+  const h = date.getHours()
+  if (h < 12) return 'Buenos días'
+  if (h < 19) return 'Buenas tardes'
+  return 'Buenas noches'
+}
+
+const QUICK_ACTIONS = [
+  { to: '/calendar', icon: CalendarPlus, label: 'Agendar cita' },
+  { to: '/cash', icon: Wallet, label: 'Caja' },
+  { to: '/clients', icon: UserPlus, label: 'Clientes' },
+]
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -86,9 +101,28 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-apple-secondary mt-1">{format(new Date(), "EEEE d 'de' MMMM, yyyy", { locale: es })}</p>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium text-brand-600 first-letter:uppercase">
+            {format(new Date(), "EEEE d 'de' MMMM, yyyy", { locale: es })}
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight mt-1">
+            {greeting()}{user?.fullName ? `, ${user.fullName.split(' ')[0]}` : ''}
+          </h1>
+        </div>
+        {/* Atajos a lo que más se hace en el día */}
+        <nav aria-label="Accesos rápidos" className="flex flex-wrap gap-2">
+          {QUICK_ACTIONS.map(({ to, icon: Icon, label }, i) => (
+            <Link
+              key={to}
+              to={to}
+              className={i === 0 ? 'btn-primary !py-2 !px-4 text-sm' : 'btn-secondary !py-2 !px-4 text-sm'}
+            >
+              <Icon className="w-4 h-4" />
+              {label}
+            </Link>
+          ))}
+        </nav>
       </div>
 
       <DashboardStats dailyReport={dailyReport} />

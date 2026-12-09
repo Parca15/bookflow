@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
-import { motion, AnimatePresence } from 'motion/react'
 
 export default function Modal({ isOpen, onClose, title, children, maxWidth = 'max-w-md', closeLabel = 'Cerrar modal' }) {
   const modalRef = useRef(null)
@@ -75,25 +74,18 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = 'ma
   }, [isOpen])
 
   return (
-    <AnimatePresence>
+    <>
       {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3"
+        <div
+          className="modal-backdrop-enter fixed inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center z-50 p-3"
           onClick={(e) => e.target === e.currentTarget && onCloseRef.current?.()}
           role="dialog"
           aria-modal="true"
           aria-labelledby="modal-title"
         >
-          <motion.div
+          <div
             ref={modalRef}
-            initial={{ opacity: 0, scale: 0.95, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 16 }}
-            transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
-            className={`bg-[var(--apple-card)] rounded-2xl border border-apple-border p-5 sm:p-6 w-full max-h-[92vh] overflow-y-auto overscroll-contain ${maxWidth}`}
+            className={`modal-enter bg-[var(--apple-card)] rounded-2xl border border-apple-border shadow-apple-lg p-5 sm:p-6 w-full max-h-[92vh] overflow-y-auto overscroll-contain ${maxWidth}`}
           >
             <div className="flex items-center justify-between mb-4">
               <h3 id="modal-title" className="font-semibold text-lg">{title}</h3>
@@ -107,9 +99,9 @@ export default function Modal({ isOpen, onClose, title, children, maxWidth = 'ma
               </button>
             </div>
             {children}
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       )}
-    </AnimatePresence>
+    </>
   )
 }

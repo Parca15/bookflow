@@ -1,9 +1,16 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { Scissors, Eye, EyeOff } from 'lucide-react'
-import { motion } from 'motion/react'
+import { Eye, EyeOff, CalendarCheck, Wallet, BarChart3 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import Logo, { LogoMark } from '../components/Logo'
+import ThemeToggle from '../components/ThemeToggle'
+
+const HIGHLIGHTS = [
+  { icon: CalendarCheck, text: 'Agenda y citas de todo tu equipo' },
+  { icon: Wallet, text: 'Caja, pagos y gastos del día' },
+  { icon: BarChart3, text: 'Reportes claros para decidir mejor' },
+]
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
@@ -30,55 +37,60 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen relative overflow-hidden" style={{ backgroundColor: 'var(--apple-bg)' }}>
-      <div className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(to bottom right, rgba(0,136,204,0.06), transparent 40%, rgba(117,114,255,0.04))' }} />
+    <div className="min-h-screen grid lg:grid-cols-2" style={{ backgroundColor: 'var(--apple-bg)' }}>
+      {/* Panel de marca (solo en pantallas grandes) */}
+      <aside className="hidden lg:flex relative overflow-hidden flex-col justify-between p-12 text-white bg-gradient-to-br from-[#7C5CF0] via-[#5B3BC9] to-[#2E1D6B]">
+        <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#FF8566]/25 blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-[28rem] h-[28rem] rounded-full bg-[#9C84FB]/30 blur-3xl pointer-events-none" />
+        <div className="relative flex items-center gap-3">
+          <LogoMark size={44} />
+          <span className="text-2xl font-bold tracking-tight">BookFlow</span>
+        </div>
+        <div className="relative max-w-md page-enter">
+          <p className="text-4xl font-bold leading-tight tracking-tight">
+            Tu salón, en orden y fluyendo.
+          </p>
+          <ul className="mt-8 space-y-4">
+            {HIGHLIGHTS.map(({ icon: Icon, text }) => (
+              <li key={text} className="flex items-center gap-3 text-white/90">
+                <span className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+                  <Icon className="w-5 h-5" />
+                </span>
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="relative text-sm text-white/60">Gestión para salones y barberías</p>
+      </aside>
 
-      <motion.div
-        className="relative w-full max-w-md mx-auto flex items-center justify-center min-h-screen p-6"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ type: 'spring', bounce: 0, duration: 0.5 }}
-      >
-        <motion.div
-          className="w-full"
-          initial={{ opacity: 0, y: 24, scale: 0.96 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ type: 'spring', bounce: 0, duration: 0.5, delay: 0.1 }}
-        >
-          <div className="text-center mb-8">
-            <motion.div
-              className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg"
-              style={{ background: 'linear-gradient(to bottom right, #0088CC, #7572FF)', boxShadow: '0 4px 16px rgba(0,136,204,0.25)' }}
-              animate={{ rotate: 0 }}
-              transition={{ type: 'spring', bounce: 0.4, duration: 0.5 }}
-            >
-              <Scissors className="w-8 h-8 text-white" />
-            </motion.div>
-            <h1 className="text-4xl font-bold tracking-tight" style={{ color: 'var(--apple-text)' }}>BookFlow</h1>
-            <p className="text-base mt-2" style={{ color: 'var(--apple-secondary)' }}>Sistema de gestión para salones</p>
+      {/* Formulario */}
+      <main className="relative flex items-center justify-center p-6 min-h-screen">
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
+        <div className="w-full max-w-sm page-enter">
+          <div className="lg:hidden flex justify-center mb-8">
+            <Logo size={48} subtitle="Gestión para salones y barberías" />
           </div>
 
-          <motion.div
-            className="material-modal p-6 sm:p-8 shadow-apple-lg"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: 'spring', bounce: 0, duration: 0.4, delay: 0.2 }}
-          >
-            <h2 className="text-xl font-semibold mb-4 tracking-tight" style={{ color: 'var(--apple-text)' }}>
-              Iniciar sesión
-            </h2>
+          <h1 className="text-2xl font-bold tracking-tight">Inicia sesión</h1>
+          <p className="mt-1 mb-6 text-sm" style={{ color: 'var(--apple-secondary)' }}>
+            Entra con el correo de tu cuenta.
+          </p>
 
+          <div className="bento-card">
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="label">Email</label>
-                <input className="input-field" type="email" placeholder="admin@salon.com" value={form.email}
+                <label className="label" htmlFor="login-email">Email</label>
+                <input id="login-email" className="input-field" type="email" autoComplete="username" placeholder="admin@salon.com" value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })} required />
               </div>
 
               <div>
-                <label className="label">Contraseña</label>
+                <label className="label" htmlFor="login-password">Contraseña</label>
                 <div className="relative">
-                  <input className="input-field pr-10" type={showPassword ? 'text' : 'password'} placeholder="••••••"
+                  <input id="login-password" className="input-field pr-10" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••"
                     value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
                   <button type="button" onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
@@ -88,18 +100,16 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              <motion.button
+              <button
                 type="submit" disabled={loading}
-                whileHover={{ scale: loading ? 1 : 1.01 }}
-                whileTap={{ scale: 0.97 }}
                 className="btn-primary w-full justify-center py-3 disabled:opacity-50"
               >
                 {loading ? 'Cargando...' : 'Entrar'}
-              </motion.button>
+              </button>
             </form>
-          </motion.div>
-        </motion.div>
-      </motion.div>
+          </div>
+        </div>
+      </main>
     </div>
   )
 }

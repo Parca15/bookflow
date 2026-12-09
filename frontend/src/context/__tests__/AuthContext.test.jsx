@@ -111,4 +111,52 @@ describe('AuthContext', () => {
     expect(auth.isSuperAdmin()).toBe(true)
     expect(localStorage.getItem('token')).toBe('jwt-new')
   })
+
+  it('shows the saved session right away while it is checked in the background', async () => {
+    let resolveMe
+    authService.me.mockReturnValue(new Promise((r) => { resolveMe = r }))
+    localStorage.setItem('token', 'jwt-123')
+    localStorage.setItem('user', JSON.stringify(loginResponse))
+
+    await renderProvider()
+
+    // Sin esperar la respuesta del servidor
+    expect(screen.getByTestId('user')).toHaveTextContent('ana@salon.com')
+    expect(api.defaults.headers.common.Authorization).toBe('Bearer jwt-123')
+
+    await act(async () => { resolveMe({ data: { status: 'ACTIVE' } }) })
+    expect(screen.getByTestId('user')).toHaveTextContent('ana@salon.com')
+  })
+
+  it('signs out when the server rejects the saved token', async () => {
+    authService.me.mockRejectedValue({ response: { status: 401 } })
+    localStorage.setItem('token', 'vencido')
+    localStorage.setItem('user', JSON.stringify(loginResponse))
+
+    await renderProvider()
+
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('anon'))
+    expect(localStorage.getItem('token')).toBeNull()
+  })
+
+  it('keeps the saved session when the server cannot be reached', async () => {
+    authService.me.mockRejectedValue(new Error('Network Error'))
+    localStorage.setItem('token', 'jwt-123')
+    localStorage.setItem('user', JSON.stringify(loginResponse))
+
+    await renderProvider()
+    await act(async () => {})
+
+    expect(screen.getByTestId('user')).toHaveTextContent('ana@salon.com')
+  })
+
+  it('signs out an inactive user', async () => {
+    authService.me.mockResolvedValue({ data: { status: 'INACTIVE' } })
+    localStorage.setItem('token', 'jwt-123')
+    localStorage.setItem('user', JSON.stringify(loginResponse))
+
+    await renderProvider()
+
+    await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('anon'))
+  })
 })
