@@ -1,0 +1,47 @@
+# Agrega n8n al despliegue de Oracle Cloud (deploy/oracle/docker-compose.yml).
+# Uso, desde deploy/oracle/:
+#   docker compose -f docker-compose.yml -f ../n8n/docker-compose.n8n.yml up -d
+# Las rutas relativas se resuelven desde deploy/oracle/ (el primer archivo).
+services:
+  backend:
+    environment:
+      # Eventos de citas -> workflow "Notificaciones" (red interna de Docker, no sale a internet).
+      AUTOMATION_WEBHOOK_URL: http://n8n:5678/webhook/bookflow-events
+      AUTOMATION_WEBHOOK_SECRET: ${AUTOMATION_WEBHOOK_SECRET:?Define AUTOMATION_WEBHOOK_SECRET en .env}
+      AUTOMATION_TIMEZONE: ${AUTOMATION_TIMEZONE:-America/Bogota}
+      AUTOMATION_COUNTRY_CODE: ${AUTOMATION_COUNTRY_CODE:-57}
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.50.8
+    container_name: bookflow-n8n
+    restart: unless-stopped
+    environment:
+      N8N_HOST: ${N8N_DOMAIN:?Define N8N_DOMAIN en .env}
+      N8N_PROTOCOL: https
+      N8N_PORT: "5678"
+      WEBHOOK_URL: https://${N8N_DOMAIN}/
+      N8N_PROXY_HOPS: "1"
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Define N8N_ENCRYPTION_KEY en .env}
+      GENERIC_TIMEZONE: ${AUTOMATION_TIMEZONE:-America/Bogota}
+      TZ: ${AUTOMATION_TIMEZONE:-America/Bogota}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      # Borra ejecuciones viejas para no llenar el disco del VM.
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+    expose:
+      - "5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - backend
+
+  caddy:
+    environment:
+      N8N_DOMAIN: ${N8N_DOMAIN}
+    volumes:
+      # Reemplaza el Caddyfile del backend por uno que también publica n8n.
+      - ../n8n/Caddyfile:/etc/caddy/Caddyfile:ro
+
+volumes:
+  n8n_data:

@@ -1,5 +1,6 @@
 package com.bookflow.appointment.entity;
 
+import com.bookflow.automation.event.AppointmentEntityListener;
 import com.bookflow.client.entity.Client;
 import com.bookflow.company.entity.Company;
 import com.bookflow.employee.entity.Employee;
@@ -16,6 +17,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "appointments")
+@EntityListeners(AppointmentEntityListener.class)
 @Getter
 @Setter
 public class Appointment {
@@ -84,6 +86,24 @@ public class Appointment {
 
     @Column(name = "coupon_applied_at")
     private java.time.LocalDateTime couponAppliedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private AppointmentSource source = AppointmentSource.APP;
+
+    @Column(name = "reminder_sent_at")
+    private java.time.LocalDateTime reminderSentAt;
+
+    // Estado tal como se cargó de la base de datos; lo usa AppointmentEntityListener
+    // para saber si la cita se reprogramó o cambió de estado.
+    @Transient
+    private AppointmentStatus loadedStatus;
+
+    @Transient
+    private LocalDate loadedDate;
+
+    @Transient
+    private LocalTime loadedStartTime;
 
     @OneToMany(
         mappedBy = "appointment",
