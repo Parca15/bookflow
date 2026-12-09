@@ -6,3 +6,18 @@
 # Fuentes propias: cambian muy rara vez
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Cabeceras de seguridad para toda la app.
+# - CSP: solo scripts propios (más el script de tema de index.html, por su hash) y
+#   solo llamadas a la API de Render. Si alguien lograra inyectar HTML, el navegador
+#   no ejecutaría su JavaScript ni le dejaría enviar el token a otro dominio.
+#   Si cambias el <script> inline de index.html, actualiza su hash
+#   (el test src/test/csp.test.js avisa si no coinciden).
+# - frame-ancestors / X-Frame-Options: nadie puede meter la app en un iframe (clickjacking).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-PTJHdGdgzzKk88IjYKVgfrynbE0qgpXKVvDOWK+k1iE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://bookflow-api-ki89.onrender.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

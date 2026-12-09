@@ -1,0 +1,90 @@
+package com.bookflow.common.config;
+
+import com.bookflow.auth.entity.User;
+import com.bookflow.auth.repository.UserRepository;
+import com.bookflow.company.entity.Company;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * Regresión: "/api/v1/companies" estaba en la lista de rutas exentas y se comparaba
+ * con startsWith, así que cualquier usuario podía leer clientes, reportes, pagos,
+ * etc. de otra empresa cambiando el id en /api/v1/companies/{id}/...
+ */
+class TenantFilterTest {
+
+    private final UserRepository userRepository = mock(UserRepository.class);
+    private final TenantFilter filter = new TenantFilter(userRepository);
+
+    @BeforeEach
+    void loginAsAdminOfCompany2() {
+        Company company = new Company();
+        company.setId(2L);
+        User user = new User();
+        user.setEmail("admin@empresa2.com");
+        user.setCompany(company);
+        when(userRepository.findByEmailWithRole("admin@empresa2.com")).thenReturn(Optional.of(user));
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken("admin@empresa2.com", null, List.of()));
+    }
+
+    @AfterEach
+    void clear() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/api/v1/companies/1",
+        "/api/v1/companies/1/clients",
+        "/api/v1/companies/1/reports/dashboard",
+        "/api/v1/companies/1/payments/appointment/5",
+        "/api/v1/companies/1/integrations/n8n",
+        "/api/v1/appointments/company/1"
+    })
+    void blocks_other_company(String path) throws Exception {
+        MockHttpServletResponse response = run(path);
+        assertEquals(403, response.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/api/v1/companies/2/clients",
+        "/api/v1/appointments/company/2",
+        "/api/v1/companies",
+        "/api/v1/auth/me"
+    })
+    void allows_own_company_and_paths_without_company(String path) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        assertEquals(200, response.getStatus());
+        assertNotNull(chain.getRequest(), "la petición debe seguir su curso");
+    }
+
+    private MockHttpServletResponse run(String path) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        assertNull(chain.getRequest(), "la petición no debe llegar al controlador");
+        return response;
+    }
+}

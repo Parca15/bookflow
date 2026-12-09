@@ -54,6 +54,10 @@ class AuthServiceImplTest {
     @Mock
     private JwtTokenProvider jwtTokenProvider;
 
+    @org.mockito.Spy
+    private com.bookflow.auth.security.LoginAttemptService loginAttemptService =
+        new com.bookflow.auth.security.LoginAttemptService();
+
     @InjectMocks
     private AuthServiceImpl authService;
 
@@ -83,8 +87,8 @@ class AuthServiceImplTest {
             .thenReturn(Optional.of(company));
         when(roleRepository.findById(2L))
             .thenReturn(Optional.of(adminRole));
-        when(userRepository.existsByCompanyIdAndEmail(
-            eq(1L), eq("admin@test.com")))
+        when(userRepository.existsByEmail(
+            eq("admin@test.com")))
             .thenReturn(false);
         when(passwordEncoder.encode("123456"))
             .thenReturn("$2a$encoded");
@@ -118,8 +122,8 @@ class AuthServiceImplTest {
 
     @Test
     void register_duplicate_email() {
-        when(userRepository.existsByCompanyIdAndEmail(
-            eq(1L), eq("admin@test.com")))
+        when(userRepository.existsByEmail(
+            eq("admin@test.com")))
             .thenReturn(true);
 
         RegisterRequest request = new RegisterRequest();

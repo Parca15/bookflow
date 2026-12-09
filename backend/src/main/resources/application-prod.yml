@@ -25,3 +25,11 @@ management:
       probes:
         # /actuator/health/liveness responde sin consultar la base (lo usa el keep-alive).
         enabled: true
+
+# Swagger/OpenAPI apagado en producción: publica el mapa completo de la API.
+# Para mostrarlo (p. ej. en el portafolio) define SWAGGER_ENABLED=true en Render.
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
