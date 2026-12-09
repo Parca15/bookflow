@@ -1,11 +1,4 @@
-# API de Bookflow + n8n. Caddy saca y renueva los certificados HTTPS solo.
-{$API_DOMAIN} {
-	encode gzip
-	# La API para n8n solo se usa dentro de Docker; no se publica.
-	respond /api/v1/integrations/* 404
-	reverse_proxy backend:8080
-}
-
+# Caddy saca y renueva el certificado HTTPS de n8n automáticamente.
 {$N8N_DOMAIN} {
 	encode gzip
 	reverse_proxy n8n:5678

@@ -29,8 +29,8 @@ Todos los días a las **08:00 UTC (03:00 hora de Colombia)** GitHub Actions:
 4. Escribe en el resumen de la ejecución cuántas filas tiene cada tabla.
 5. **Cifra** el archivo con GPG (AES-256) usando `BACKUP_PASSPHRASE`.
    El repositorio es público, así que nada sale sin cifrar.
-6. Lo sube a **Oracle Object Storage** (20 GB gratis en Always Free) junto con su
-   checksum SHA-256.
+6. Lo sube a **Cloudflare R2** (10 GB gratis al mes, sin costo de descarga) junto
+   con su checksum SHA-256.
 7. Aplica la retención:
    - `daily/`: últimos **14 días**;
    - `monthly/`: la copia del día 1 de cada mes, durante **12 meses**.
@@ -59,17 +59,19 @@ GRANT pg_read_all_data TO bookflow_backup;
 
 y usar ese usuario en la cadena. Si Neon rechaza el `GRANT` o prefieres no crearlo, sirve el usuario actual (`neondb_owner`).
 
-### 2. Bucket en Oracle Object Storage
+### 2. Bucket en Cloudflare R2
 
-1. Consola de Oracle Cloud → **Storage → Buckets → Create Bucket**.
-   Nombre sugerido: `bookflow-backups`, tier *Standard*, visibilidad **privada**.
-   Créalo en el compartimento raíz (es el que usa la API compatible con S3 por defecto).
-2. Copia el **Namespace** que aparece en los detalles del bucket.
-3. Perfil (arriba a la derecha) → **My profile → Customer secret keys →
-   Generate secret key**. Guarda el *Secret* (solo se muestra una vez) y el *Access key*.
-4. El endpoint es:
-   `https://<namespace>.compat.objectstorage.<region>.oraclecloud.com`
-   (por ejemplo `us-ashburn-1` o la región de tu cuenta).
+Usa la misma cuenta de Cloudflare donde está el frontend.
+
+1. Panel de Cloudflare → **R2 Object Storage**. La primera vez pide activar R2 y puede pedir
+   un medio de pago; no cobra mientras no pases de 10 GB al mes.
+2. **Create bucket** → nombre `bookflow-backups`, clase *Standard*. Déjalo **privado**
+   (sin dominio público ni `r2.dev`).
+3. **R2 → Manage API tokens → Create API token**: permiso *Object Read & Write*,
+   limitado al bucket `bookflow-backups`. Guarda el **Access Key ID** y el
+   **Secret Access Key** (solo se muestra una vez).
+4. El endpoint aparece en la misma pantalla:
+   `https://<account_id>.r2.cloudflarestorage.com`. La región es siempre `auto`.
 
 ### 3. Secrets en GitHub
 
@@ -79,11 +81,11 @@ En **Settings → Secrets and variables → Actions → New repository secret**:
 |---|---|
 | `NEON_BACKUP_DATABASE_URL` | Cadena del paso 1, terminada en `?sslmode=require` |
 | `BACKUP_PASSPHRASE` | Frase larga y aleatoria (p. ej. `openssl rand -base64 32`). **Guárdala también en tu gestor de contraseñas: sin ella las copias no se pueden abrir.** |
-| `OCI_S3_ACCESS_KEY_ID` | *Access key* del paso 2 |
-| `OCI_S3_SECRET_ACCESS_KEY` | *Secret* del paso 2 |
-| `OCI_S3_ENDPOINT` | Endpoint del paso 2 |
-| `OCI_S3_REGION` | Región, p. ej. `us-ashburn-1` |
-| `OCI_S3_BUCKET` | `bookflow-backups` |
+| `BACKUP_S3_ACCESS_KEY_ID` | *Access Key ID* del paso 2 |
+| `BACKUP_S3_SECRET_ACCESS_KEY` | *Secret Access Key* del paso 2 |
+| `BACKUP_S3_ENDPOINT` | Endpoint del paso 2 |
+| `BACKUP_S3_REGION` | `auto` |
+| `BACKUP_S3_BUCKET` | `bookflow-backups` |
 
 ### 4. Probar
 
@@ -110,8 +112,8 @@ que Neon o más nueva) y la CLI de AWS si vas a descargar del bucket.
    ```bash
    export BACKUP_PASSPHRASE='...'
    export AWS_ACCESS_KEY_ID='...' AWS_SECRET_ACCESS_KEY='...'
-   export AWS_DEFAULT_REGION='us-ashburn-1'
-   export S3_ENDPOINT='https://<namespace>.compat.objectstorage.<region>.oraclecloud.com'
+   export AWS_DEFAULT_REGION='auto'
+   export S3_ENDPOINT='https://<account_id>.r2.cloudflarestorage.com'
 
    # Ver qué copias hay
    aws s3 ls --endpoint-url "$S3_ENDPOINT" s3://bookflow-backups/daily/
@@ -129,7 +131,7 @@ que Neon o más nueva) y la CLI de AWS si vas a descargar del bucket.
    - en Neon, marcar la rama como *default/primary*, o restaurar la rama principal
      desde ella.
 
-También puedes descargar el archivo `.dump.gpg` desde la consola de Oracle y
+También puedes descargar el archivo `.dump.gpg` desde el panel de R2 y
 pasar la ruta local al script en lugar de `s3://...`.
 
 ### Restaurar en local (docker compose)

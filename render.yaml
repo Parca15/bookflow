@@ -5,7 +5,7 @@ services:
     dockerfilePath: backend/Dockerfile
     dockerContext: .
     plan: free
-    healthCheckPath: /actuator/health
+    healthCheckPath: /actuator/health/liveness
     buildCommand: ""
     envVars:
       - key: SPRING_PROFILES_ACTIVE
@@ -20,3 +20,11 @@ services:
         sync: false
       - key: CORS_ORIGINS
         value: https://bookflow.h6cy6knypg.workers.dev,http://localhost:5173
+      # Integración con n8n (WhatsApp). Vacías = no se envían eventos.
+      # AUTOMATION_WEBHOOK_URL: https://<N8N_DOMAIN>/webhook/bookflow-events
+      - key: AUTOMATION_WEBHOOK_URL
+        sync: false
+      - key: AUTOMATION_WEBHOOK_SECRET
+        sync: false
+      - key: AUTOMATION_TIMEZONE
+        value: America/Bogota

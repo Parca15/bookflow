@@ -5,7 +5,7 @@
 #   scripts/db/restore-backup.sh <archivo.dump.gpg | s3://bucket/ruta/archivo.dump.gpg> <URL_DESTINO>
 #
 # Ejemplos:
-#   # Restaurar desde Oracle Object Storage a una rama nueva de Neon
+#   # Restaurar desde Cloudflare R2 a una rama nueva de Neon
 #   scripts/db/restore-backup.sh s3://bookflow-backups/daily/bookflow-2026-12-09T080000Z.dump.gpg \
 #     "postgresql://neondb_owner:...@ep-xxx.us-east-2.aws.neon.tech/neondb?sslmode=require"
 #
@@ -16,7 +16,7 @@
 # Variables de entorno:
 #   BACKUP_PASSPHRASE   la frase usada para cifrar (si no está, gpg la pide)
 #   Para rutas s3:// además: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY,
-#   AWS_DEFAULT_REGION y S3_ENDPOINT (los mismos valores de los secrets OCI_S3_*).
+#   AWS_DEFAULT_REGION y S3_ENDPOINT (los mismos valores de los secrets BACKUP_S3_*).
 #
 # Requiere: gpg, pg_restore (misma versión mayor que la copia o más nueva) y,
 # para s3://, la CLI de AWS.
@@ -33,7 +33,7 @@ workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
 
 if [[ "$src" == s3://* ]]; then
-  : "${S3_ENDPOINT:?Define S3_ENDPOINT (https://<namespace>.compat.objectstorage.<region>.oraclecloud.com)}"
+  : "${S3_ENDPOINT:?Define S3_ENDPOINT (https://<account_id>.r2.cloudflarestorage.com)}"
   export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
   export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
   echo "Descargando $src ..."
