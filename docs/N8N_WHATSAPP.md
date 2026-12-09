@@ -3,7 +3,9 @@
 Esta integración hace dos cosas:
 
 1. **Notifica al cliente por WhatsApp** cuando su cita se crea, se reprograma o se cancela, y le envía un **recordatorio** antes de la cita.
-2. **Deja agendar, consultar y cancelar citas desde WhatsApp** con un asistente (Claude) que habla con el cliente y crea la cita directamente en Bookflow.
+2. **Deja agendar, consultar y cancelar citas desde WhatsApp** con un bot de **menús (sin IA, costo $0)**: el cliente toca botones y listas (servicio, profesional, día, hora), Bookflow consulta la base de datos para ofrecer solo horarios libres y la cita queda en la app.
+
+Hay además un bot opcional con IA (Claude) en `bookflow-bot-whatsapp-ia.json`, por si más adelante se quiere conversación libre.
 
 ```
                  eventos de citas (X-Bookflow-Token)
@@ -32,6 +34,25 @@ Precios actuales por país (Colombia tiene su propia tarifa en COP): <https://de
 - **Recordatorios**: cada 15 min el backend busca citas programadas que empiezan en las próximas `AUTOMATION_REMINDER_HOURS` horas (24 por defecto) y envía `appointment.reminder` una sola vez. Si la cita se reprograma, el recordatorio se vuelve a enviar.
 - **API para n8n** en `/api/v1/integrations/n8n/**`, autenticada con `X-Api-Key`. La key identifica a una sola empresa, así que n8n no puede ver ni tocar datos de otro negocio.
 - **Configuración por empresa** (solo `ADMIN`/`SUPER_ADMIN`) en `/api/v1/companies/{companyId}/integrations/n8n`.
+- **Bot por menús** (`POST /api/v1/integrations/n8n/chat`): la lógica de la conversación vive en el backend (`WhatsappMenuBotService`) y el paso en que va cada cliente se guarda en la tabla `whatsapp_sessions` (expira a los 30 min). n8n solo reenvía el mensaje y manda la respuesta.
+
+### Cómo se ve el bot por menús
+
+```
+Cliente: hola
+Bot:     ¡Hola Mario! Bienvenido a Barbería Uno. ¿Qué quieres hacer?
+         [Agendar cita] [Mis citas] [Cancelar cita]
+Cliente: (toca Agendar cita)
+Bot:     ¿Qué servicio quieres?          [Ver servicios ▸ Barba $15.000 · 20 min / Corte $25.000 · 30 min]
+Bot:     ¿Con quién quieres tu cita?     [Me da igual / Ana / Carlos]
+Bot:     ¿Qué día te queda bien?         [Hoy / Mañana / Vie 11 dic ...]  (solo días con cupo, próximos 14)
+Bot:     Horarios libres el jueves 10:   [8:00 a. m. / 8:30 a. m. / ... / Más horarios]
+Bot:     ¿A nombre de quién?             [Usar Mario]   (solo si es cliente nuevo)
+Bot:     Revisa tu cita: Corte, jueves 10 a las 8:00 a. m. con Ana   [Confirmar] [Cancelar]
+Bot:     ✅ ¡Cita agendada!
+```
+
+El cliente también puede escribir el número de la opción, "sí"/"no", o "menu" para volver al inicio. Si alguien ocupa el horario mientras el cliente confirma, el bot lo avisa y vuelve a mostrar horas libres.
 
 ### Variables de entorno del backend
 
@@ -72,6 +93,7 @@ Precios actuales por país (Colombia tiene su propia tarifa en COP): <https://de
 | `POST /appointments` | `{phone, name, catalogIds, date, startTime, employeeId?, notes?}`. Crea el cliente si no existe y la cita con todas las validaciones normales. Sin `employeeId` elige un profesional libre a esa hora. |
 | `GET /appointments?phone=…` | Próximas citas programadas de ese cliente. |
 | `POST /appointments/{id}/cancel` | `{phone}`. Solo cancela si la cita es de ese teléfono. |
+| `POST /chat` | `{phone, name, text, selectionId}`. Bot por menús: devuelve `{messages: [...]}` con mensajes `text`, `buttons` o `list` que n8n convierte al formato de WhatsApp. |
 
 ## Paso a paso para dejarlo funcionando
 
@@ -122,29 +144,31 @@ curl -X POST "$API/companies/1/integrations/n8n/api-key" -H "Authorization: Bear
 1. **Credentials > New**:
    - *Header Auth* llamada **Bookflow webhook**: nombre `X-Bookflow-Token`, valor = `AUTOMATION_WEBHOOK_SECRET`.
    - *Header Auth* llamada **WhatsApp Cloud API**: nombre `Authorization`, valor `Bearer <token permanente de Meta>`.
-   - *Anthropic* llamada **Anthropic**: tu API key de <https://console.anthropic.com>.
-2. **Workflows > Import from file**: importa los dos archivos de [`deploy/n8n/workflows/`](../deploy/n8n/workflows/) y, si n8n lo pide, vuelve a elegir la credencial en cada nodo que la use.
-3. En **Bookflow - Bot de WhatsApp**:
+   - (Solo si usas el bot con IA) *Anthropic* llamada **Anthropic**: tu API key de <https://console.anthropic.com>.
+2. **Workflows > Import from file**: importa `bookflow-notificaciones.json` y `bookflow-bot-whatsapp.json` (bot por menús) de [`deploy/n8n/workflows/`](../deploy/n8n/workflows/). Si n8n lo pide, vuelve a elegir la credencial en cada nodo que la use.
+3. En **Bookflow - Bot de WhatsApp por menús**:
    - Nodo **Extraer mensaje**: llena `TENANTS` con `'<Phone Number ID>': { apiKey: '<API key de Bookflow>' }` (una línea por negocio).
    - Nodo **¿Token correcto?**: cambia `CAMBIA_ESTE_TOKEN_DE_VERIFICACION` por una palabra secreta tuya.
-4. Publica (activa) los dos workflows.
+4. Publica (activa) los dos workflows. No actives el bot por menús y el de IA a la vez para el mismo número: Meta envía los mensajes a una sola URL.
 5. En Meta, **WhatsApp > Configuration > Webhook**: URL `https://n8n.tudominio.com/webhook/whatsapp`, token de verificación = la palabra del paso 3, y suscríbete al campo **messages**.
 
 ### 5. Probar
 
 - Crea una cita en la app para un cliente con tu celular: te llega la plantilla de confirmación.
-- Escríbele al número del negocio "quiero un corte mañana": el bot te ofrece horarios, pide confirmación y la cita aparece en el calendario de Bookflow con la nota "Agendada por WhatsApp".
+- Escríbele "hola" al número del negocio, toca **Agendar cita** y sigue los menús: la cita aparece en el calendario de Bookflow con la nota "Agendada por WhatsApp".
 - Las ejecuciones de cada workflow se ven en n8n > Executions.
 
 ## Costos aproximados
 
 - **n8n**: gratis (self-hosted en el mismo VM Always Free).
 - **WhatsApp**: respuestas del bot gratis; plantillas de utilidad con la tarifa de Meta para Colombia, y gratis si el cliente escribió en las últimas 24 h.
-- **Claude**: el workflow usa `claude-opus-5-5`, el modelo más capaz para seguir el flujo de agendamiento sin equivocarse. Si quieres bajar el costo, cambia el modelo del nodo **Claude** a `claude-haiku-5-5` y prueba que siga agendando bien.
+- **Bot por menús**: $0, no usa IA.
+- **Bot con IA (opcional)**: usa `claude-opus-5-5` y se paga por uso en Anthropic. Se puede cambiar el nodo **Claude** por otro modelo (por ejemplo `claude-haiku-5-5`, o DeepSeek/Qwen/OpenRouter, que n8n también trae).
 
 ## Límites conocidos
 
-- La memoria del bot (nodo *Simple Memory*) vive en el proceso de n8n: si n8n se reinicia, el bot olvida conversaciones a medias. Para algo más durable se puede cambiar por *Postgres Chat Memory*.
+- El bot por menús muestra hasta 10 servicios y 9 profesionales (límite de filas de las listas de WhatsApp) y agenda un servicio por cita.
+- En el bot con IA, la memoria (*Simple Memory*) vive en el proceso de n8n: si n8n se reinicia, olvida conversaciones a medias.
 - El bot no valida la firma `X-Hub-Signature-256` de Meta. La URL es difícil de adivinar y solo responde a números configurados en `TENANTS`, pero si se quiere blindar se puede agregar esa verificación.
 - La cancelación desde el bot también dispara la plantilla `bookflow_cita_cancelada` (el cliente recibe la confirmación por los dos lados).
 - Aún no hay pantalla en el frontend para activar la integración y generar la key; se hace por API.

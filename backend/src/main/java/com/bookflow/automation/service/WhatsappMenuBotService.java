@@ -1,0 +1,625 @@
+package com.bookflow.automation.service;
+
+import com.bookflow.automation.config.AutomationProperties;
+import com.bookflow.automation.dto.ChatDtos.ChatReply;
+import com.bookflow.automation.dto.ChatDtos.ChatRequest;
+import com.bookflow.automation.dto.ChatDtos.Option;
+import com.bookflow.automation.dto.ChatDtos.OutgoingMessage;
+import com.bookflow.automation.dto.IntegrationDtos.BookedAppointment;
+import com.bookflow.automation.dto.IntegrationDtos.ClientItem;
+import com.bookflow.automation.dto.IntegrationDtos.ContextResponse;
+import com.bookflow.automation.dto.IntegrationDtos.CreateAppointmentRequest;
+import com.bookflow.automation.dto.IntegrationDtos.EmployeeItem;
+import com.bookflow.automation.dto.IntegrationDtos.ServiceItem;
+import com.bookflow.automation.dto.IntegrationDtos.Slot;
+import com.bookflow.automation.entity.WhatsappSession;
+import com.bookflow.automation.repository.WhatsappSessionRepository;
+import com.bookflow.common.exception.ResourceNotFoundException;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Bot de WhatsApp por menús, sin IA. Guarda en qué paso va cada cliente
+ * (tabla whatsapp_sessions) y responde con botones y listas de WhatsApp.
+ *
+ * Flujo para agendar: servicio, profesional, día, hora, nombre (si es cliente
+ * nuevo) y confirmación. También muestra y cancela las próximas citas.
+ * El cliente puede tocar las opciones o escribir su número; "menu" vuelve al inicio.
+ */
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class WhatsappMenuBotService {
+
+    static final int SESSION_MINUTES = 30;
+    static final int DAYS_AHEAD = 14;
+    static final int MAX_ROWS = 10;
+    static final int SLOTS_PER_PAGE = 9;
+
+    private static final Locale ES = Locale.forLanguageTag("es-CO");
+    private static final DateTimeFormatter DAY_TITLE = DateTimeFormatter.ofPattern("EEE d MMM", ES);
+    private static final DateTimeFormatter DAY_LONG = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES);
+    private static final Set<String> RESET_WORDS = Set.of(
+        "menu", "menú", "inicio", "hola", "buenas", "0", "volver", "salir"
+    );
+
+    private final IntegrationApiService api;
+    private final WhatsappSessionRepository sessionRepository;
+    private final AutomationProperties properties;
+    private final ObjectMapper objectMapper;
+
+    enum Step {
+        MENU, SERVICE, EMPLOYEE, DAY, TIME, NAME, CONFIRM, CANCEL_PICK, CANCEL_CONFIRM
+    }
+
+    /** Lo que el cliente va eligiendo. Se guarda como JSON en la sesión. */
+    @Data
+    static class Draft {
+        Long catalogId;
+        Long employeeId;            // null = le da igual
+        LocalDate date;
+        LocalTime startTime;
+        Long slotEmployeeId;
+        String name;
+        int slotPage;
+        Long appointmentId;
+        List<String> options = new ArrayList<>();   // ids en el orden mostrado, para respuestas con número
+    }
+
+    public ChatReply handle(Long companyId, ChatRequest request) {
+        String phone = PhoneNumbers.toWhatsapp(request.phone(), properties.getDefaultCountryCode());
+        if (phone == null) {
+            throw new IllegalArgumentException("Teléfono inválido.");
+        }
+
+        WhatsappSession session = sessionRepository.findByCompanyIdAndPhone(companyId, phone)
+            .orElseGet(() -> newSession(companyId, phone));
+
+        LocalDateTime now = LocalDateTime.now(properties.zoneId());
+        boolean expired = session.getUpdatedAt() == null
+            || session.getUpdatedAt().isBefore(now.minusMinutes(SESSION_MINUTES));
+
+        Draft draft = expired ? new Draft() : readDraft(session.getData());
+        Step step = expired ? Step.MENU : Step.valueOf(session.getState());
+
+        String text = request.text() == null ? "" : request.text().trim();
+        String choice = resolveChoice(request.selectionId(), text, draft);
+
+        Conversation c = new Conversation(companyId, phone, request.name(), draft);
+
+        if (expired || RESET_WORDS.contains(normalize(text)) && request.selectionId() == null) {
+            c.showMenu(true);
+        } else {
+            c.handle(step, choice, text);
+        }
+
+        session.setState(c.next.name());
+        session.setData(writeDraft(c.draft));
+        session.setUpdatedAt(now);
+        sessionRepository.save(session);
+
+        return new ChatReply(c.out);
+    }
+
+    // ------------------------------------------------------------------ conversación
+
+    /** Estado de una sola respuesta del bot. */
+    private class Conversation {
+
+        final Long companyId;
+        final String phone;
+        final String profileName;
+        final Draft draft;
+        final List<OutgoingMessage> out = new ArrayList<>();
+        Step next = Step.MENU;
+        ContextResponse context;
+
+        Conversation(Long companyId, String phone, String profileName, Draft draft) {
+            this.companyId = companyId;
+            this.phone = phone;
+            this.profileName = profileName == null ? "" : profileName.trim();
+            this.draft = draft;
+        }
+
+        ContextResponse context() {
+            if (context == null) {
+                context = api.context(companyId);
+            }
+            return context;
+        }
+
+        void handle(Step step, String choice, String text) {
+            switch (step) {
+                case MENU -> onMenu(choice);
+                case SERVICE -> onService(choice);
+                case EMPLOYEE -> onEmployee(choice);
+                case DAY -> onDay(choice);
+                case TIME -> onTime(choice);
+                case NAME -> onName(choice, text);
+                case CONFIRM -> onConfirm(choice);
+                case CANCEL_PICK -> onCancelPick(choice);
+                case CANCEL_CONFIRM -> onCancelConfirm(choice);
+            }
+        }
+
+        // ---- menú
+
+        void showMenu(boolean greet) {
+            reset(draft);
+            String hello = greet
+                ? "¡Hola" + (profileName.isBlank() ? "" : " " + firstWord(profileName)) + "! Bienvenido a "
+                    + context().companyName() + ". ¿Qué quieres hacer?"
+                : "¿Qué quieres hacer?";
+            buttons(hello, List.of(
+                new Option("m:book", "Agendar cita"),
+                new Option("m:list", "Mis citas"),
+                new Option("m:cancel", "Cancelar cita")
+            ));
+            next = Step.MENU;
+        }
+
+        void onMenu(String choice) {
+            if (choice == null) {
+                showMenu(true);
+                return;
+            }
+            switch (choice) {
+                case "m:book" -> askService();
+                case "m:list" -> showMyAppointments();
+                case "m:cancel" -> askCancel();
+                default -> showMenu(false);
+            }
+        }
+
+        // ---- agendar
+
+        void askService() {
+            List<ServiceItem> services = context().services();
+            if (services.isEmpty()) {
+                text("Por ahora no hay servicios disponibles para agendar. Escríbenos al "
+                    + context().companyPhone() + ".");
+                next = Step.MENU;
+                return;
+            }
+            draft.setCatalogId(null);
+            List<Option> rows = services.stream().limit(MAX_ROWS)
+                .map(s -> new Option("svc:" + s.id(), s.name(),
+                    money(s.price()) + " · " + s.durationMinutes() + " min"))
+                .toList();
+            list("¿Qué servicio quieres?", "Ver servicios", rows);
+            next = Step.SERVICE;
+        }
+
+        void onService(String choice) {
+            Long id = idFrom(choice, "svc:");
+            if (id == null || context().services().stream().noneMatch(s -> s.id().equals(id))) {
+                retry(this::askService);
+                return;
+            }
+            draft.setCatalogId(id);
+            askEmployee();
+        }
+
+        void askEmployee() {
+            List<EmployeeItem> employees = context().employees();
+            if (employees.size() <= 1) {
+                draft.setEmployeeId(employees.isEmpty() ? null : employees.get(0).id());
+                askDay();
+                return;
+            }
+            List<Option> rows = new ArrayList<>();
+            rows.add(new Option("emp:0", "Me da igual", "El primero disponible"));
+            employees.stream().limit(MAX_ROWS - 1)
+                .forEach(e -> rows.add(new Option("emp:" + e.id(), e.name())));
+            list("¿Con quién quieres tu cita?", "Ver profesionales", rows);
+            next = Step.EMPLOYEE;
+        }
+
+        void onEmployee(String choice) {
+            Long id = idFrom(choice, "emp:");
+            if (id == null || (id != 0 && context().employees().stream().noneMatch(e -> e.id().equals(id)))) {
+                retry(this::askEmployee);
+                return;
+            }
+            draft.setEmployeeId(id == 0 ? null : id);
+            askDay();
+        }
+
+        void askDay() {
+            LocalDate today = LocalDate.now(properties.zoneId());
+            List<Option> rows = new ArrayList<>();
+            for (int i = 0; i < DAYS_AHEAD && rows.size() < MAX_ROWS; i++) {
+                LocalDate day = today.plusDays(i);
+                int count = distinctTimes(slots(day)).size();
+                if (count > 0) {
+                    String title = i == 0 ? "Hoy" : i == 1 ? "Mañana" : capitalize(DAY_TITLE.format(day));
+                    rows.add(new Option("day:" + day, title,
+                        capitalize(DAY_LONG.format(day)) + " · " + count + " horarios"));
+                }
+            }
+            if (rows.isEmpty()) {
+                text("No encontré horarios libres en los próximos " + DAYS_AHEAD
+                    + " días. Escríbenos al " + context().companyPhone() + " y te ayudamos.");
+                showMenu(false);
+                return;
+            }
+            list("¿Qué día te queda bien?", "Ver días", rows);
+            next = Step.DAY;
+        }
+
+        void onDay(String choice) {
+            if (choice == null || !choice.startsWith("day:")) {
+                retry(this::askDay);
+                return;
+            }
+            draft.setDate(LocalDate.parse(choice.substring(4)));
+            draft.setSlotPage(0);
+            askTime();
+        }
+
+        void askTime() {
+            List<Slot> times = distinctTimes(slots(draft.getDate()));
+            if (times.isEmpty()) {
+                text("Ese día ya no tiene horarios libres.");
+                askDay();
+                return;
+            }
+            int from = draft.getSlotPage() * SLOTS_PER_PAGE;
+            if (from >= times.size()) {
+                from = 0;
+                draft.setSlotPage(0);
+            }
+            List<Option> rows = new ArrayList<>();
+            times.stream().skip(from).limit(SLOTS_PER_PAGE).forEach(s -> rows.add(new Option(
+                "slot:" + s.startTime() + "|" + s.employeeId(),
+                hour(s.startTime()),
+                draft.getEmployeeId() == null ? "Con " + s.employeeName() : null
+            )));
+            if (from + SLOTS_PER_PAGE < times.size()) {
+                rows.add(new Option("more", "Más horarios", "Ver horas más tarde"));
+            }
+            list("Horarios libres el " + DAY_LONG.format(draft.getDate()) + ":", "Ver horarios", rows);
+            next = Step.TIME;
+        }
+
+        void onTime(String choice) {
+            if ("more".equals(choice)) {
+                draft.setSlotPage(draft.getSlotPage() + 1);
+                askTime();
+                return;
+            }
+            if (choice == null || !choice.startsWith("slot:")) {
+                retry(this::askTime);
+                return;
+            }
+            String[] parts = choice.substring(5).split("\\|");
+            draft.setStartTime(LocalTime.parse(parts[0]));
+            draft.setSlotEmployeeId(Long.valueOf(parts[1]));
+
+            Optional<ClientItem> client = api.findClientByPhone(companyId, phone);
+            if (client.isPresent()) {
+                draft.setName(client.get().name());
+                askConfirm();
+            } else {
+                askName();
+            }
+        }
+
+        void askName() {
+            if (!profileName.isBlank()) {
+                buttons("¿A nombre de quién agendamos la cita? Toca el botón o escribe el nombre completo.",
+                    List.of(new Option("name:profile", truncate("Usar " + firstWord(profileName), 20))));
+            } else {
+                text("¿A nombre de quién agendamos la cita? Escribe el nombre completo.");
+                draft.setOptions(new ArrayList<>());
+            }
+            next = Step.NAME;
+        }
+
+        void onName(String choice, String text) {
+            String name = "name:profile".equals(choice) ? profileName : text;
+            if (name == null || name.trim().length() < 2) {
+                retry(this::askName);
+                return;
+            }
+            draft.setName(truncate(name.trim().replaceAll("\\s+", " "), 120));
+            askConfirm();
+        }
+
+        void askConfirm() {
+            ServiceItem service = service(draft.getCatalogId());
+            buttons(
+                "Revisa tu cita:\n"
+                    + "• " + service.name() + " (" + money(service.price()) + ")\n"
+                    + "• " + capitalize(DAY_LONG.format(draft.getDate())) + " a las " + hour(draft.getStartTime()) + "\n"
+                    + "• Con " + employeeName(draft.getSlotEmployeeId()) + "\n"
+                    + "• A nombre de " + draft.getName(),
+                List.of(new Option("ok", "Confirmar"), new Option("no", "Cancelar"))
+            );
+            next = Step.CONFIRM;
+        }
+
+        void onConfirm(String choice) {
+            if ("no".equals(choice)) {
+                text("Listo, no agendé nada.");
+                showMenu(false);
+                return;
+            }
+            if (!"ok".equals(choice)) {
+                retry(this::askConfirm);
+                return;
+            }
+            // Se revisa antes de crear: si la creación falla dentro de la transacción,
+            // la transacción queda marcada para rollback y se perdería la sesión.
+            boolean stillFree = slots(draft.getDate()).stream().anyMatch(s ->
+                s.startTime().equals(draft.getStartTime()) && s.employeeId().equals(draft.getSlotEmployeeId())
+            );
+            if (!stillFree) {
+                text("Ese horario se acaba de ocupar. Elige otro, por favor.");
+                draft.setSlotPage(0);
+                askTime();
+                return;
+            }
+            try {
+                BookedAppointment booked = api.createAppointment(companyId, new CreateAppointmentRequest(
+                    phone, draft.getName(), List.of(draft.getCatalogId()), draft.getDate(),
+                    draft.getStartTime(), draft.getSlotEmployeeId(), null
+                ));
+                text("✅ ¡Cita agendada! " + capitalize(DAY_LONG.format(booked.date())) + " a las "
+                    + hour(booked.startTime()) + " con " + booked.employeeName()
+                    + ". Si necesitas cancelarla, escribe *menu*.");
+                next = Step.MENU;
+            } catch (IllegalArgumentException | ResourceNotFoundException e) {
+                text("Ese horario se acaba de ocupar. Elige otro, por favor.");
+                draft.setSlotPage(0);
+                askTime();
+            }
+        }
+
+        // ---- consultar y cancelar
+
+        void showMyAppointments() {
+            List<BookedAppointment> appointments = api.upcomingAppointments(companyId, phone);
+            if (appointments.isEmpty()) {
+                text("No tienes citas programadas.");
+            } else {
+                StringBuilder sb = new StringBuilder("Tus próximas citas:");
+                for (BookedAppointment a : appointments) {
+                    sb.append("\n• ").append(capitalize(DAY_LONG.format(a.date())))
+                        .append(" ").append(hour(a.startTime()))
+                        .append(" · ").append(String.join(", ", a.services()))
+                        .append(" con ").append(a.employeeName());
+                }
+                text(sb.toString());
+            }
+            showMenu(false);
+        }
+
+        void askCancel() {
+            List<BookedAppointment> appointments = api.upcomingAppointments(companyId, phone);
+            if (appointments.isEmpty()) {
+                text("No tienes citas programadas para cancelar.");
+                showMenu(false);
+                return;
+            }
+            List<Option> rows = appointments.stream().limit(MAX_ROWS)
+                .map(a -> new Option("appt:" + a.id(),
+                    truncate(capitalize(DAY_TITLE.format(a.date())) + " " + hour(a.startTime()), 24),
+                    truncate(String.join(", ", a.services()) + " con " + a.employeeName(), 72)))
+                .toList();
+            list("¿Cuál cita quieres cancelar?", "Ver citas", rows);
+            next = Step.CANCEL_PICK;
+        }
+
+        void onCancelPick(String choice) {
+            Long id = idFrom(choice, "appt:");
+            if (id == null) {
+                retry(this::askCancel);
+                return;
+            }
+            draft.setAppointmentId(id);
+            buttons("¿Seguro que quieres cancelar esa cita?",
+                List.of(new Option("ok", "Sí, cancelar"), new Option("no", "No")));
+            next = Step.CANCEL_CONFIRM;
+        }
+
+        void onCancelConfirm(String choice) {
+            boolean owned = draft.getAppointmentId() != null
+                && api.upcomingAppointments(companyId, phone).stream()
+                    .anyMatch(a -> a.id().equals(draft.getAppointmentId()));
+            if ("ok".equals(choice) && !owned) {
+                text("Esa cita ya no está programada.");
+                showMenu(false);
+            } else if ("ok".equals(choice)) {
+                try {
+                    api.cancelAppointment(companyId, draft.getAppointmentId(), phone);
+                    text("Tu cita fue cancelada.");
+                } catch (IllegalArgumentException | ResourceNotFoundException e) {
+                    text("No pude cancelar esa cita: " + e.getMessage());
+                }
+                showMenu(false);
+            } else if ("no".equals(choice)) {
+                text("Perfecto, tu cita sigue en pie.");
+                showMenu(false);
+            } else {
+                buttons("¿Seguro que quieres cancelar esa cita?",
+                    List.of(new Option("ok", "Sí, cancelar"), new Option("no", "No")));
+                next = Step.CANCEL_CONFIRM;
+            }
+        }
+
+        // ---- utilidades
+
+        void retry(Runnable ask) {
+            text("No entendí tu respuesta. Toca una opción o escribe su número (o *menu* para volver).");
+            ask.run();
+        }
+
+        List<Slot> slots(LocalDate date) {
+            int duration = service(draft.getCatalogId()).durationMinutes();
+            return api.findSlots(companyId, date, duration, draft.getEmployeeId(), 30);
+        }
+
+        ServiceItem service(Long id) {
+            return context().services().stream().filter(s -> s.id().equals(id)).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Servicio no disponible."));
+        }
+
+        String employeeName(Long id) {
+            return context().employees().stream().filter(e -> e.id().equals(id))
+                .map(EmployeeItem::name).findFirst().orElse("el profesional");
+        }
+
+        void text(String body) {
+            out.add(OutgoingMessage.text(body));
+        }
+
+        void buttons(String body, List<Option> options) {
+            draft.setOptions(options.stream().map(Option::id).toList());
+            out.add(OutgoingMessage.buttons(body, options));
+        }
+
+        void list(String body, String buttonText, List<Option> options) {
+            draft.setOptions(options.stream().map(Option::id).toList());
+            List<Option> clean = options.stream().map(o -> new Option(
+                o.id(), truncate(o.title(), 24), o.description() == null ? null : truncate(o.description(), 72)
+            )).toList();
+            StringBuilder numbered = new StringBuilder(body);
+            for (int i = 0; i < clean.size(); i++) {
+                numbered.append("\n").append(i + 1).append(". ").append(clean.get(i).title());
+            }
+            out.add(OutgoingMessage.list(numbered.toString(), buttonText, clean));
+        }
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    /** Convierte la respuesta del cliente en el id de una opción (botón, fila o número). */
+    static String resolveChoice(String selectionId, String text, Draft draft) {
+        if (selectionId != null && !selectionId.isBlank()) {
+            return selectionId;
+        }
+        String t = text == null ? "" : text.trim();
+        if (t.matches("\\d{1,2}")) {
+            int n = Integer.parseInt(t);
+            if (n >= 1 && n <= draft.getOptions().size()) {
+                return draft.getOptions().get(n - 1);
+            }
+        }
+        String lower = normalize(t);
+        if (Set.of("si", "sí", "confirmar", "confirmo", "ok", "dale").contains(lower)) {
+            return "ok";
+        }
+        if (Set.of("no", "cancelar").contains(lower) && draft.getOptions().contains("no")) {
+            return "no";
+        }
+        return null;
+    }
+
+    /** Si hay varios profesionales libres a la misma hora, muestra la hora una sola vez. */
+    static List<Slot> distinctTimes(List<Slot> slots) {
+        Map<LocalTime, Slot> byTime = new LinkedHashMap<>();
+        for (Slot slot : slots) {
+            byTime.putIfAbsent(slot.startTime(), slot);
+        }
+        return new ArrayList<>(byTime.values());
+    }
+
+    private static Long idFrom(String choice, String prefix) {
+        if (choice == null || !choice.startsWith(prefix)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(choice.substring(prefix.length()));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static void reset(Draft d) {
+        d.setCatalogId(null);
+        d.setEmployeeId(null);
+        d.setDate(null);
+        d.setStartTime(null);
+        d.setSlotEmployeeId(null);
+        d.setName(null);
+        d.setSlotPage(0);
+        d.setAppointmentId(null);
+        d.setOptions(new ArrayList<>());
+    }
+
+    static String normalize(String text) {
+        return text == null ? "" : text.trim().toLowerCase(ES).replaceAll("[!¡.?¿,]", "");
+    }
+
+    static String hour(LocalTime time) {
+        int h = time.getHour();
+        int h12 = (h + 11) % 12 + 1;
+        return h12 + ":" + String.format("%02d", time.getMinute()) + (h < 12 ? " a. m." : " p. m.");
+    }
+
+    private static String money(BigDecimal value) {
+        NumberFormat format = NumberFormat.getCurrencyInstance(ES);
+        format.setMaximumFractionDigits(0);
+        return format.format(value);
+    }
+
+    private static String capitalize(String s) {
+        return s == null || s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+    }
+
+    private static String firstWord(String s) {
+        String trimmed = s.trim();
+        int space = trimmed.indexOf(' ');
+        return space > 0 ? trimmed.substring(0, space) : trimmed;
+    }
+
+    static String truncate(String s, int max) {
+        return s.length() <= max ? s : s.substring(0, max - 1) + "…";
+    }
+
+    private WhatsappSession newSession(Long companyId, String phone) {
+        WhatsappSession session = new WhatsappSession();
+        session.setCompanyId(companyId);
+        session.setPhone(phone);
+        session.setState(Step.MENU.name());
+        return session;
+    }
+
+    private Draft readDraft(String json) {
+        if (json == null || json.isBlank()) {
+            return new Draft();
+        }
+        try {
+            return objectMapper.readValue(json, Draft.class);
+        } catch (JsonProcessingException e) {
+            return new Draft();
+        }
+    }
+
+    private String writeDraft(Draft draft) {
+        try {
+            return objectMapper.writeValueAsString(draft);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("No se pudo guardar la sesión del bot", e);
+        }
+    }
+}

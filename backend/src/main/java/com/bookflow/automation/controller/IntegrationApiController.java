@@ -1,8 +1,11 @@
 package com.bookflow.automation.controller;
 
+import com.bookflow.automation.dto.ChatDtos.ChatReply;
+import com.bookflow.automation.dto.ChatDtos.ChatRequest;
 import com.bookflow.automation.dto.IntegrationDtos.*;
 import com.bookflow.automation.security.IntegrationPrincipal;
 import com.bookflow.automation.service.IntegrationApiService;
+import com.bookflow.automation.service.WhatsappMenuBotService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -23,6 +26,19 @@ import java.util.List;
 public class IntegrationApiController {
 
     private final IntegrationApiService service;
+    private final WhatsappMenuBotService menuBot;
+
+    /**
+     * Bot por menús (sin IA): recibe lo que escribió o tocó el cliente y devuelve
+     * los mensajes a enviarle (texto, botones o listas de WhatsApp).
+     */
+    @PostMapping("/chat")
+    public ChatReply chat(
+        @AuthenticationPrincipal IntegrationPrincipal principal,
+        @Valid @RequestBody ChatRequest request
+    ) {
+        return menuBot.handle(principal.companyId(), request);
+    }
 
     /** Datos del negocio, servicios y profesionales activos. */
     @GetMapping("/context")

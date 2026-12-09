@@ -24,3 +24,16 @@ ALTER TABLE appointments
 CREATE INDEX idx_appointment_reminder_pending
     ON appointments (appointment_date, status)
     WHERE reminder_sent_at IS NULL;
+
+-- Estado de la conversación del bot de WhatsApp por menús (una fila por cliente y negocio).
+CREATE TABLE whatsapp_sessions (
+    id         BIGSERIAL PRIMARY KEY,
+    company_id BIGINT      NOT NULL,
+    phone      VARCHAR(30) NOT NULL,
+    state      VARCHAR(30) NOT NULL,
+    data       TEXT,
+    updated_at TIMESTAMP   NOT NULL DEFAULT NOW(),
+    CONSTRAINT fk_whatsapp_session_company
+        FOREIGN KEY (company_id) REFERENCES companies (id) ON DELETE CASCADE,
+    CONSTRAINT uk_whatsapp_session_company_phone UNIQUE (company_id, phone)
+);

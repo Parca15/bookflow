@@ -1,5 +1,5 @@
 {
-  "name": "Bookflow - Bot de WhatsApp para agendar citas",
+  "name": "Bookflow - Bot de WhatsApp por menús (sin IA)",
   "nodes": [
     {
       "parameters": {
@@ -102,7 +102,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// 1) Configura aquí cada negocio: Phone Number ID de WhatsApp -> API key de Bookflow.\n//    La API key se genera en Bookflow (POST /api/v1/companies/{id}/integrations/n8n/api-key).\nconst TENANTS = {\n  // '123456789012345': { apiKey: 'bf_live_xxxxxxxxxxxxxxxxxxxxxxxx' },\n};\nconst BOOKFLOW_API = 'http://backend:8080/api/v1/integrations/n8n';\n\nconst out = [];\nfor (const item of $input.all()) {\n  const body = item.json.body ?? item.json;\n  for (const entry of body.entry ?? []) {\n    for (const change of entry.changes ?? []) {\n      const value = change.value ?? {};\n      const phoneNumberId = value.metadata?.phone_number_id;\n      const tenant = TENANTS[phoneNumberId];\n      if (!tenant) continue;                       // número que no es de ningún negocio configurado\n      for (const msg of value.messages ?? []) {    // los \"statuses\" (entregado/leído) se ignoran\n        const contact = (value.contacts ?? []).find(c => c.wa_id === msg.from) ?? {};\n        let text = null;\n        if (msg.type === 'text') text = msg.text?.body;\n        else if (msg.type === 'interactive') text = msg.interactive?.button_reply?.title ?? msg.interactive?.list_reply?.title;\n        else if (msg.type === 'button') text = msg.button?.text;\n        out.push({ json: {\n          phoneNumberId,\n          apiKey: tenant.apiKey,\n          api: BOOKFLOW_API,\n          from: msg.from,\n          name: contact.profile?.name ?? '',\n          messageId: msg.id,\n          text: text ?? '(El cliente envió un mensaje que no es texto: audio, imagen o sticker.)',\n        }});\n      }\n    }\n  }\n}\nreturn out;\n"
+        "jsCode": "// 1) Configura aquí cada negocio: Phone Number ID de WhatsApp -> API key de Bookflow.\n//    La API key se genera en Bookflow (POST /api/v1/companies/{id}/integrations/n8n/api-key).\nconst TENANTS = {\n  // '123456789012345': { apiKey: 'bf_live_xxxxxxxxxxxxxxxxxxxxxxxx' },\n};\nconst BOOKFLOW_API = 'http://backend:8080/api/v1/integrations/n8n';\n\nconst out = [];\nfor (const item of $input.all()) {\n  const body = item.json.body ?? item.json;\n  for (const entry of body.entry ?? []) {\n    for (const change of entry.changes ?? []) {\n      const value = change.value ?? {};\n      const phoneNumberId = value.metadata?.phone_number_id;\n      const tenant = TENANTS[phoneNumberId];\n      if (!tenant) continue;                       // número que no es de ningún negocio configurado\n      for (const msg of value.messages ?? []) {    // los \"statuses\" (entregado/leído) se ignoran\n        const contact = (value.contacts ?? []).find(c => c.wa_id === msg.from) ?? {};\n        let text = null;\n        let selectionId = null;\n        if (msg.type === 'text') text = msg.text?.body;\n        else if (msg.type === 'interactive') {\n          const reply = msg.interactive?.button_reply ?? msg.interactive?.list_reply;\n          selectionId = reply?.id ?? null;\n          text = reply?.title ?? null;\n        } else if (msg.type === 'button') text = msg.button?.text;\n        out.push({ json: {\n          phoneNumberId,\n          apiKey: tenant.apiKey,\n          api: BOOKFLOW_API,\n          from: msg.from,\n          name: contact.profile?.name ?? '',\n          messageId: msg.id,\n          text: text ?? '',\n          selectionId,\n        }});\n      }\n    }\n  }\n}\nreturn out;\n"
       },
       "id": "23c76749-17ba-563c-9b7e-2f25530d7d6c",
       "name": "Extraer mensaje",
@@ -115,7 +115,8 @@
     },
     {
       "parameters": {
-        "url": "={{ $json.api }}/context",
+        "method": "POST",
+        "url": "={{ $json.api }}/chat",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -125,10 +126,13 @@
             }
           ]
         },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ phone: $json.from, name: $json.name, text: $json.text, selectionId: $json.selectionId }) }}",
         "options": {}
       },
-      "id": "6d2fea05-fa3c-5fe3-b058-837338c42925",
-      "name": "Datos del negocio",
+      "id": "7cdcacc8-ccae-5665-a222-bd1d97b8e044",
+      "name": "Bookflow responde",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -138,210 +142,41 @@
     },
     {
       "parameters": {
-        "promptType": "define",
-        "text": "={{ $('Extraer mensaje').item.json.text }}",
-        "options": {
-          "systemMessage": "=Eres el asistente de WhatsApp de {{ $json.companyName }}. Atiendes a clientes por chat para agendar, consultar y cancelar citas. Responde siempre en español, con mensajes cortos y amables (máximo 4 líneas), sin markdown.\n\nDatos del negocio (úsalos, no los inventes):\n- Hoy es {{ $json.today }} y son las {{ $json.now }} (zona horaria {{ $json.timezone }}).\n- Servicios (id | nombre | precio | duración): {{ $json.services.map(s => s.id + ' | ' + s.name + ' | $' + s.price + ' | ' + s.durationMinutes + ' min').join('; ') }}\n- Profesionales (id | nombre): {{ $json.employees.map(e => e.id + ' | ' + e.name).join('; ') }}\n- Teléfono del negocio: {{ $json.companyPhone }}\n- El cliente escribe desde el número {{ $('Extraer mensaje').item.json.from }} y su nombre en WhatsApp es \"{{ $('Extraer mensaje').item.json.name }}\".\n\nCómo agendar:\n1. Averigua qué servicio(s) quiere y para qué día (convierte \"mañana\", \"el viernes\", etc. a fecha AAAA-MM-DD). Si pide un profesional, usa su id.\n2. Usa consultar_disponibilidad y ofrece como máximo 5 horarios. Nunca ofrezcas un horario que la herramienta no devolvió.\n3. Pide el nombre completo si no lo sabes y confirma servicio, día, hora y profesional antes de agendar.\n4. Solo cuando el cliente confirme, usa agendar_cita. Si falla, explica el motivo y ofrece otro horario.\nPara cancelar: usa mis_citas, confirma cuál quiere cancelar y luego cancelar_cita.\nNo hables de otros clientes ni de temas ajenos al negocio. Si piden algo que no puedes hacer, sugiere llamar al teléfono del negocio.",
-          "maxIterations": 8
-        }
+        "jsCode": "// Convierte la respuesta de Bookflow (texto, botones, listas) al formato de la Cloud API.\nconst GRAPH_URL = 'https://graph.facebook.com/v25.0';\nconst src = $('Extraer mensaje').item.json;\nconst cut = (s, n) => { s = String(s ?? ''); return s.length <= n ? s : s.slice(0, n - 1) + '…'; };\n\nreturn ($json.messages ?? []).map(m => {\n  let payload;\n  if (m.type === 'buttons') {\n    payload = { type: 'interactive', interactive: {\n      type: 'button',\n      body: { text: cut(m.text, 1024) },\n      action: { buttons: m.options.slice(0, 3).map(o => ({ type: 'reply', reply: { id: o.id, title: cut(o.title, 20) } })) },\n    }};\n  } else if (m.type === 'list') {\n    payload = { type: 'interactive', interactive: {\n      type: 'list',\n      body: { text: cut(m.text, 4096) },\n      action: {\n        button: cut(m.buttonText || 'Ver opciones', 20),\n        sections: [{ title: 'Opciones', rows: m.options.slice(0, 10).map(o => ({\n          id: o.id, title: cut(o.title, 24), ...(o.description ? { description: cut(o.description, 72) } : {}),\n        })) }],\n      },\n    }};\n  } else {\n    payload = { type: 'text', text: { body: cut(m.text, 4096) } };\n  }\n  return { json: {\n    url: `${GRAPH_URL}/${src.phoneNumberId}/messages`,\n    payload: { messaging_product: 'whatsapp', to: src.from, ...payload },\n  }};\n});\n"
       },
-      "id": "43372241-d141-5e84-bcac-07bfd52b49e1",
-      "name": "Asistente de citas",
-      "type": "@n8n/n8n-nodes-langchain.agent",
-      "typeVersion": 3.1,
+      "id": "b0acb22c-9dff-511c-80df-40f40f503c41",
+      "name": "Armar mensajes de WhatsApp",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
-        760,
+        720,
         0
       ]
     },
     {
       "parameters": {
-        "model": {
-          "__rl": true,
-          "mode": "id",
-          "value": "claude-opus-5-5"
-        },
-        "options": {}
-      },
-      "id": "8065b62e-68fb-55f8-b447-081d9080b1a3",
-      "name": "Claude",
-      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
-      "typeVersion": 1.6,
-      "position": [
-        560,
-        260
-      ],
-      "credentials": {
-        "anthropicApi": {
-          "id": "anthropicApi",
-          "name": "Anthropic"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "sessionIdType": "customKey",
-        "sessionKey": "={{ $('Extraer mensaje').item.json.phoneNumberId + ':' + $('Extraer mensaje').item.json.from }}",
-        "contextWindowLength": 20
-      },
-      "id": "51c25ba4-1b8c-521a-aab8-aa0d8863ff16",
-      "name": "Memoria por cliente",
-      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
-      "typeVersion": 1.3,
-      "position": [
-        700,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "toolDescription": "Devuelve los horarios libres de una fecha para uno o varios servicios. Responde con la duración total y una lista de slots (employeeId, employeeName, startTime, endTime).",
-        "method": "GET",
-        "url": "={{ $('Extraer mensaje').item.json.api }}/availability",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Api-Key",
-              "value": "={{ $('Extraer mensaje').item.json.apiKey }}"
-            }
-          ]
-        },
-        "options": {},
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "date",
-              "value": "={{ $fromAI('date', 'Fecha de la cita en formato AAAA-MM-DD', 'string') }}"
-            },
-            {
-              "name": "catalogIds",
-              "value": "={{ $fromAI('catalogIds', 'Ids de los servicios separados por coma, por ejemplo 1,2', 'string') }}"
-            },
-            {
-              "name": "employeeId",
-              "value": "={{ $fromAI('employeeId', 'Id del profesional, o vacío si le da igual', 'string') }}"
-            }
-          ]
-        }
-      },
-      "id": "74bc9905-305f-5737-af00-2ad36f6c1dd1",
-      "name": "consultar_disponibilidad",
-      "type": "n8n-nodes-base.httpRequestTool",
-      "typeVersion": 4.2,
-      "position": [
-        840,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "toolDescription": "Crea la cita en Bookflow para el cliente que está escribiendo. Úsala solo después de que el cliente confirme. Devuelve la cita creada o un error con el motivo.",
         "method": "POST",
-        "url": "={{ $('Extraer mensaje').item.json.api }}/appointments",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Api-Key",
-              "value": "={{ $('Extraer mensaje').item.json.apiKey }}"
-            }
-          ]
-        },
-        "options": {},
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ phone: $('Extraer mensaje').item.json.from, name: $fromAI('name', 'Nombre completo del cliente', 'string'), catalogIds: String($fromAI('catalogIds', 'Ids de los servicios separados por coma', 'string')).split(',').map(s => Number(s.trim())).filter(Boolean), date: $fromAI('date', 'Fecha AAAA-MM-DD', 'string'), startTime: $fromAI('startTime', 'Hora de inicio HH:mm, tal como la devolvió consultar_disponibilidad', 'string'), employeeId: Number($fromAI('employeeId', 'Id del profesional elegido, o 0 si le da igual', 'number')) || null, notes: $fromAI('notes', 'Comentario opcional del cliente', 'string') || null }) }}"
-      },
-      "id": "0f79d869-b7d4-5ed7-bb35-a754437417b3",
-      "name": "agendar_cita",
-      "type": "n8n-nodes-base.httpRequestTool",
-      "typeVersion": 4.2,
-      "position": [
-        980,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "toolDescription": "Lista las próximas citas programadas del cliente que está escribiendo (id, fecha, hora, profesional, servicios).",
-        "method": "GET",
-        "url": "={{ $('Extraer mensaje').item.json.api }}/appointments",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Api-Key",
-              "value": "={{ $('Extraer mensaje').item.json.apiKey }}"
-            }
-          ]
-        },
-        "options": {},
-        "sendQuery": true,
-        "queryParameters": {
-          "parameters": [
-            {
-              "name": "phone",
-              "value": "={{ $('Extraer mensaje').item.json.from }}"
-            }
-          ]
-        }
-      },
-      "id": "2f3b5676-5c5c-5fa6-b27e-b7c63c98a59d",
-      "name": "mis_citas",
-      "type": "n8n-nodes-base.httpRequestTool",
-      "typeVersion": 4.2,
-      "position": [
-        1120,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "toolDescription": "Cancela una cita del cliente que está escribiendo. Usa el id que devolvió mis_citas y solo después de que el cliente confirme.",
-        "method": "POST",
-        "url": "={{ $('Extraer mensaje').item.json.api }}/appointments/{{ $fromAI('appointmentId', 'Id de la cita a cancelar', 'number') }}/cancel",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "X-Api-Key",
-              "value": "={{ $('Extraer mensaje').item.json.apiKey }}"
-            }
-          ]
-        },
-        "options": {},
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ phone: $('Extraer mensaje').item.json.from }) }}"
-      },
-      "id": "b0c119b4-b7fa-5f20-9562-88ec41411d38",
-      "name": "cancelar_cita",
-      "type": "n8n-nodes-base.httpRequestTool",
-      "typeVersion": 4.2,
-      "position": [
-        1260,
-        260
-      ]
-    },
-    {
-      "parameters": {
-        "method": "POST",
-        "url": "=https://graph.facebook.com/v25.0/{{ $('Extraer mensaje').item.json.phoneNumberId }}/messages",
+        "url": "={{ $json.url }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $('Extraer mensaje').item.json.from, type: 'text', text: { body: String($json.output).slice(0, 4000) } }) }}",
-        "options": {}
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 400
+            }
+          }
+        }
       },
-      "id": "a5e52b71-9c59-551c-9d50-b095ed2c0287",
-      "name": "Responder por WhatsApp",
+      "id": "f96dca0d-5e68-576f-ad64-81c8ff91f615",
+      "name": "Enviar por WhatsApp",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1100,
+        960,
         0
       ],
       "credentials": {
@@ -400,96 +235,30 @@
       "main": [
         [
           {
-            "node": "Datos del negocio",
+            "node": "Bookflow responde",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Datos del negocio": {
+    "Bookflow responde": {
       "main": [
         [
           {
-            "node": "Asistente de citas",
+            "node": "Armar mensajes de WhatsApp",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Asistente de citas": {
+    "Armar mensajes de WhatsApp": {
       "main": [
         [
           {
-            "node": "Responder por WhatsApp",
+            "node": "Enviar por WhatsApp",
             "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Claude": {
-      "ai_languageModel": [
-        [
-          {
-            "node": "Asistente de citas",
-            "type": "ai_languageModel",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Memoria por cliente": {
-      "ai_memory": [
-        [
-          {
-            "node": "Asistente de citas",
-            "type": "ai_memory",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "consultar_disponibilidad": {
-      "ai_tool": [
-        [
-          {
-            "node": "Asistente de citas",
-            "type": "ai_tool",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "agendar_cita": {
-      "ai_tool": [
-        [
-          {
-            "node": "Asistente de citas",
-            "type": "ai_tool",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "mis_citas": {
-      "ai_tool": [
-        [
-          {
-            "node": "Asistente de citas",
-            "type": "ai_tool",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "cancelar_cita": {
-      "ai_tool": [
-        [
-          {
-            "node": "Asistente de citas",
-            "type": "ai_tool",
             "index": 0
           }
         ]
@@ -500,6 +269,6 @@
     "executionOrder": "v1"
   },
   "pinData": {},
-  "id": "bfBotWhatsapp001",
+  "id": "bfBotMenu0000001",
   "active": false
 }
