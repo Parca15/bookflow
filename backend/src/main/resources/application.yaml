@@ -14,3 +14,10 @@ jwt:
 
 cors:
   allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173}
+# Integración con n8n (WhatsApp). Sin AUTOMATION_WEBHOOK_URL no se envía ningún evento.
+automation:
+  webhook-url: ${AUTOMATION_WEBHOOK_URL:}
+  webhook-secret: ${AUTOMATION_WEBHOOK_SECRET:}
+  timezone: ${AUTOMATION_TIMEZONE:America/Bogota}
+  default-country-code: ${AUTOMATION_COUNTRY_CODE:57}
+  reminder-hours-before: ${AUTOMATION_REMINDER_HOURS:24}

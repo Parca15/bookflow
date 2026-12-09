@@ -32,6 +32,8 @@ public class TenantFilter extends OncePerRequestFilter {
         "/api/v1/auth/login",
         "/api/v1/auth/register",
         "/api/v1/companies",
+        // La API de n8n usa API key por empresa (ver automation.security), no usuarios.
+        "/api/v1/integrations",
         "/v3/api-docs",
         "/swagger-ui",
         "/swagger-ui.html"
