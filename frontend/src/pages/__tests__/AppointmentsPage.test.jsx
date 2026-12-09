@@ -14,7 +14,7 @@ import { toLocalISODate } from '../../utils/format'
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('../../services/appointmentService', () => ({
-  appointmentService: { getAll: vi.fn(), create: vi.fn(), complete: vi.fn(), cancel: vi.fn() },
+  appointmentService: { getAll: vi.fn(), getRange: vi.fn(), create: vi.fn(), complete: vi.fn(), cancel: vi.fn() },
 }))
 vi.mock('../../services/clientService', () => ({ clientService: { getAll: vi.fn() } }))
 vi.mock('../../services/employeeService', () => ({ employeeService: { getAll: vi.fn() } }))
@@ -32,7 +32,7 @@ describe('AppointmentsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useAuth.mockReturnValue({ user: { companyId: 3 } })
-    appointmentService.getAll.mockResolvedValue({ data: [apt] })
+    appointmentService.getRange.mockResolvedValue({ data: [apt] })
     clientService.getAll.mockResolvedValue({ data: [{ id: 1, fullName: 'Laura Gómez' }] })
     employeeService.getAll.mockResolvedValue({ data: [{ id: 5, name: 'Camila', position: 'Estilista', status: 'ACTIVE' }] })
     catalogService.getAll.mockResolvedValue({ data: [{ id: 10, name: 'Corte', price: 25000, durationMinutes: 30, status: 'ACTIVE' }] })
@@ -80,5 +80,15 @@ describe('AppointmentsPage', () => {
 
     await waitFor(() => expect(appointmentService.complete).toHaveBeenCalledWith(3, 42))
     expect(toast.success).toHaveBeenCalledWith('Cita actualizada')
+  })
+
+  it('only asks for the appointments of the visible week', async () => {
+    await renderPage()
+    expect(appointmentService.getAll).not.toHaveBeenCalled()
+    const [companyId, from, to] = appointmentService.getRange.mock.calls[0]
+    expect(companyId).toBe(3)
+    expect(from <= today && today <= to).toBe(true)
+    const days = (new Date(to) - new Date(from)) / 86400000
+    expect(days).toBe(6)
   })
 })

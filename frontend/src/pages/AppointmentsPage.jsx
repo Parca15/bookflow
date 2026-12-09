@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
 import { appointmentService } from '../services/appointmentService'
@@ -34,6 +34,7 @@ export default function AppointmentsPage() {
   const [employees, setEmployees] = useState([])
   const [catalog, setCatalog] = useState([])
   const [loading, setLoading] = useState(true)
+  const [refLoaded, setRefLoaded] = useState(false)
 
   const [anchorDate, setAnchorDate] = useState(new Date())
   const [showCreate, setShowCreate] = useState(false)
@@ -43,31 +44,49 @@ export default function AppointmentsPage() {
 
   const [selectedApt, setSelectedApt] = useState(null)
 
-  useEffect(() => { loadData() }, [])
-
-  const loadData = async () => {
-    try {
-      const [aptRes, clientRes, empRes, catRes] = await Promise.allSettled([
-        appointmentService.getAll(user.companyId), clientService.getAll(user.companyId),
-        employeeService.getAll(user.companyId), catalogService.getAll(user.companyId),
-      ])
-      if (aptRes.status === 'fulfilled') setAppointments(aptRes.value.data || [])
-      if (empRes.status === 'fulfilled') {
-        const list = empRes.value.data || []
-        setEmployees(list.filter((e) => e.status === 'ACTIVE'))
-        const map = {}; list.forEach((e) => { map[e.id] = e.name }); setEmployeeMap(map)
-      }
-      if (catRes.status === 'fulfilled') setCatalog((catRes.value.data || []).filter((c) => c.status === 'ACTIVE'))
-      if (clientRes.status === 'fulfilled') {
-        const list = clientRes.value.data || []; setClients(list)
-        const map = {}; list.forEach((c) => { map[c.id] = clientName(c) }); setClientMap(map)
-      }
-    } catch (e) { toast.error('Error al cargar citas') } finally { setLoading(false) }
-  }
-
   const weekStart = startOfWeek(anchorDate, { weekStartsOn: 1 })
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
   const dateKey = (d) => format(d, 'yyyy-MM-dd')
+  const weekFrom = dateKey(weekStart)
+  const weekTo = dateKey(addDays(weekStart, 6))
+
+  // Clientes, empleados y servicios no cambian al moverse de semana: se piden una vez.
+  useEffect(() => { loadReferenceData() }, [])
+  // Citas: solo las de la semana visible (antes se descargaban todas las de la historia).
+  useEffect(() => { loadAppointments() }, [weekFrom, weekTo])
+
+  const latestRequest = useRef(0)
+
+  const loadAppointments = async () => {
+    const requestId = ++latestRequest.current
+    try {
+      const res = await appointmentService.getRange(user.companyId, weekFrom, weekTo)
+      if (requestId === latestRequest.current) setAppointments(res.data || [])
+    } catch (e) {
+      if (requestId === latestRequest.current) toast.error('Error al cargar citas')
+    } finally {
+      if (requestId === latestRequest.current) setLoading(false)
+    }
+  }
+
+  const loadReferenceData = async () => {
+    const [clientRes, empRes, catRes] = await Promise.allSettled([
+      clientService.getAll(user.companyId),
+      employeeService.getAll(user.companyId),
+      catalogService.getAll(user.companyId),
+    ])
+    if (empRes.status === 'fulfilled') {
+      const list = empRes.value.data || []
+      setEmployees(list.filter((e) => e.status === 'ACTIVE'))
+      const map = {}; list.forEach((e) => { map[e.id] = e.name }); setEmployeeMap(map)
+    }
+    if (catRes.status === 'fulfilled') setCatalog((catRes.value.data || []).filter((c) => c.status === 'ACTIVE'))
+    if (clientRes.status === 'fulfilled') {
+      const list = clientRes.value.data || []; setClients(list)
+      const map = {}; list.forEach((c) => { map[c.id] = clientName(c) }); setClientMap(map)
+    }
+    setRefLoaded(true)
+  }
 
   const byDay = groupByDay(appointments)
 
@@ -96,7 +115,7 @@ export default function AppointmentsPage() {
     setSavingCreate(true)
     try {
       await appointmentService.create(user.companyId, buildAppointmentPayload(createForm))
-      toast.success('Cita creada'); setShowCreate(false); loadData()
+      toast.success('Cita creada'); setShowCreate(false); loadAppointments()
       queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
       queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
     } catch (err) { toast.error(err.response?.data?.message || 'Error al crear la cita') } finally { setSavingCreate(false) }
@@ -106,13 +125,13 @@ export default function AppointmentsPage() {
     try {
       const actionMap = { complete: appointmentService.complete, cancel: appointmentService.cancel }
       await actionMap[action](user.companyId, id)
-      toast.success('Cita actualizada'); setSelectedApt(null); loadData()
+      toast.success('Cita actualizada'); setSelectedApt(null); loadAppointments()
       queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
       queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
     } catch (e) { toast.error('Error al actualizar cita') }
   }
 
-  if (loading) return <LoadingSpinner />
+  if (loading || !refLoaded) return <LoadingSpinner />
 
   return (
     <div>

@@ -129,6 +129,9 @@ public class SecurityConfig {
         ));
         configuration.setExposedHeaders(List.of(HttpHeaders.AUTHORIZATION));
         configuration.setAllowCredentials(true);
+        // El navegador guarda la respuesta del preflight (OPTIONS) por 2 horas;
+        // sin esto, cada llamada a la API hacía un viaje extra a Render.
+        configuration.setMaxAge(7200L);
 
         UrlBasedCorsConfigurationSource source =
             new UrlBasedCorsConfigurationSource();

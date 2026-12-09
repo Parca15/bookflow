@@ -67,4 +67,16 @@ public interface AppointmentService {
         Long companyId,
         Long id
     );
+
+    /**
+     * Citas para la pantalla de Pagos, paginadas.
+     *
+     * @param filter {@code payable} (con saldo pendiente), {@code all}, o un estado
+     *               ({@code SCHEDULED}, {@code COMPLETED}, {@code CANCELLED}).
+     */
+    org.springframework.data.domain.Page<AppointmentResponse> findPageForPayments(
+        Long companyId,
+        String filter,
+        org.springframework.data.domain.Pageable pageable
+    );
 }
