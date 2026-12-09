@@ -1,0 +1,274 @@
+{
+  "name": "Bookflow - Bot de WhatsApp por menús (sin IA)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "6177f26a-abe1-5ad1-92db-5cd71d749aa7",
+      "name": "Verificación de Meta",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        -260
+      ],
+      "webhookId": "0b8a1d6e-5c2f-4a8e-b0f4-9d1e7c3a5b02"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.query['hub.verify_token'] }}",
+              "rightValue": "CAMBIA_ESTE_TOKEN_DE_VERIFICACION",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6dc42b87-4353-56e0-a109-398ebb8b04e6",
+      "name": "¿Token correcto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {}
+      },
+      "id": "dd957014-0e28-5765-9de6-12d9bceef27f",
+      "name": "Responder challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "forbidden",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "0ba0d5a1-5ba2-5f71-ac17-51049f60d0b3",
+      "name": "Rechazar",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        480,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "fc44a3ed-7795-538d-b5eb-de426938c792",
+      "name": "Mensaje de WhatsApp",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "4e2d9c71-8a3b-4f6e-a1c5-7b9d0e2f6a03"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1) Configura aquí cada negocio: Phone Number ID de WhatsApp -> API key de Bookflow.\n//    La API key se genera en Bookflow (POST /api/v1/companies/{id}/integrations/n8n/api-key).\nconst TENANTS = {\n  // '123456789012345': { apiKey: 'bf_live_xxxxxxxxxxxxxxxxxxxxxxxx' },\n};\nconst BOOKFLOW_API = 'http://backend:8080/api/v1/integrations/n8n';\n\nconst out = [];\nfor (const item of $input.all()) {\n  const body = item.json.body ?? item.json;\n  for (const entry of body.entry ?? []) {\n    for (const change of entry.changes ?? []) {\n      const value = change.value ?? {};\n      const phoneNumberId = value.metadata?.phone_number_id;\n      const tenant = TENANTS[phoneNumberId];\n      if (!tenant) continue;                       // número que no es de ningún negocio configurado\n      for (const msg of value.messages ?? []) {    // los \"statuses\" (entregado/leído) se ignoran\n        const contact = (value.contacts ?? []).find(c => c.wa_id === msg.from) ?? {};\n        let text = null;\n        let selectionId = null;\n        if (msg.type === 'text') text = msg.text?.body;\n        else if (msg.type === 'interactive') {\n          const reply = msg.interactive?.button_reply ?? msg.interactive?.list_reply;\n          selectionId = reply?.id ?? null;\n          text = reply?.title ?? null;\n        } else if (msg.type === 'button') text = msg.button?.text;\n        out.push({ json: {\n          phoneNumberId,\n          apiKey: tenant.apiKey,\n          api: BOOKFLOW_API,\n          from: msg.from,\n          name: contact.profile?.name ?? '',\n          messageId: msg.id,\n          text: text ?? '',\n          selectionId,\n        }});\n      }\n    }\n  }\n}\nreturn out;\n"
+      },
+      "id": "23c76749-17ba-563c-9b7e-2f25530d7d6c",
+      "name": "Extraer mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.api }}/chat",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Api-Key",
+              "value": "={{ $json.apiKey }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ phone: $json.from, name: $json.name, text: $json.text, selectionId: $json.selectionId }) }}",
+        "options": {}
+      },
+      "id": "7cdcacc8-ccae-5665-a222-bd1d97b8e044",
+      "name": "Bookflow responde",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convierte la respuesta de Bookflow (texto, botones, listas) al formato de la Cloud API.\nconst GRAPH_URL = 'https://graph.facebook.com/v25.0';\nconst src = $('Extraer mensaje').item.json;\nconst cut = (s, n) => { s = String(s ?? ''); return s.length <= n ? s : s.slice(0, n - 1) + '…'; };\n\nreturn ($json.messages ?? []).map(m => {\n  let payload;\n  if (m.type === 'buttons') {\n    payload = { type: 'interactive', interactive: {\n      type: 'button',\n      body: { text: cut(m.text, 1024) },\n      action: { buttons: m.options.slice(0, 3).map(o => ({ type: 'reply', reply: { id: o.id, title: cut(o.title, 20) } })) },\n    }};\n  } else if (m.type === 'list') {\n    payload = { type: 'interactive', interactive: {\n      type: 'list',\n      body: { text: cut(m.text, 4096) },\n      action: {\n        button: cut(m.buttonText || 'Ver opciones', 20),\n        sections: [{ title: 'Opciones', rows: m.options.slice(0, 10).map(o => ({\n          id: o.id, title: cut(o.title, 24), ...(o.description ? { description: cut(o.description, 72) } : {}),\n        })) }],\n      },\n    }};\n  } else {\n    payload = { type: 'text', text: { body: cut(m.text, 4096) } };\n  }\n  return { json: {\n    url: `${GRAPH_URL}/${src.phoneNumberId}/messages`,\n    payload: { messaging_product: 'whatsapp', to: src.from, ...payload },\n  }};\n});\n"
+      },
+      "id": "b0acb22c-9dff-511c-80df-40f40f503c41",
+      "name": "Armar mensajes de WhatsApp",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 400
+            }
+          }
+        }
+      },
+      "id": "f96dca0d-5e68-576f-ad64-81c8ff91f615",
+      "name": "Enviar por WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "waCloudApi",
+          "name": "WhatsApp Cloud API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Verificación de Meta": {
+      "main": [
+        [
+          {
+            "node": "¿Token correcto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Token correcto?": {
+      "main": [
+        [
+          {
+            "node": "Responder challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rechazar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje de WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Extraer mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer mensaje": {
+      "main": [
+        [
+          {
+            "node": "Bookflow responde",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bookflow responde": {
+      "main": [
+        [
+          {
+            "node": "Armar mensajes de WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Armar mensajes de WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Enviar por WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "id": "bfBotMenu0000001",
+  "active": false
+}
