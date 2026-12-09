@@ -1,18 +1,83 @@
-# n8n en una VM e2-micro de Google Cloud (plan Always Free), con HTTPS por Caddy.
-# El backend vive en Render; n8n le habla por su URL pública.
-# Uso (desde deploy/n8n/):  cp .env.example .env && docker compose up -d
+# Servidor de WhatsApp de Bookflow en una VM e2-micro de Google Cloud (plan Always Free),
+# con HTTPS por Caddy. El backend vive en Render y le habla a Evolution API por su URL pública.
+#
+#   cp .env.example .env   # y rellena los valores
+#   docker compose up -d                    # Evolution API (WhatsApp directo, recomendado)
+#   docker compose --profile n8n up -d      # además n8n (opcional, para flujos propios)
 services:
+  evolution:
+    # Evolution API v2: WhatsApp por API no oficial, vinculado con QR. Versión fija a propósito:
+    # antes de subirla revisa https://github.com/EvolutionAPI/evolution-api/releases
+    image: evoapicloud/evolution-api:v2.3.7
+    container_name: bookflow-evolution
+    restart: unless-stopped
+    environment:
+      SERVER_TYPE: http
+      SERVER_PORT: "8080"
+      SERVER_URL: https://${EVOLUTION_DOMAIN:?Define EVOLUTION_DOMAIN en .env}
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:?Define EVOLUTION_API_KEY en .env}
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "false"
+      DEL_INSTANCE: "false"
+      LANGUAGE: es
+      # Base de datos propia (Evolution v2 la necesita). Se guarda lo mínimo para ahorrar disco.
+      DATABASE_ENABLED: "true"
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD:?Define EVOLUTION_DB_PASSWORD en .env}@evolution-db:5432/evolution?schema=public
+      DATABASE_CONNECTION_CLIENT_NAME: bookflow
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "false"
+      DATABASE_SAVE_MESSAGE_UPDATE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      DATABASE_SAVE_DATA_LABELS: "false"
+      DATABASE_SAVE_DATA_HISTORIC: "false"
+      # Sin Redis: la VM tiene 1 GB de RAM.
+      CACHE_REDIS_ENABLED: "false"
+      CACHE_LOCAL_ENABLED: "true"
+      # Webhook global: todos los mensajes entrantes y cambios de conexión van al backend.
+      WEBHOOK_GLOBAL_ENABLED: "true"
+      WEBHOOK_GLOBAL_URL: ${BOOKFLOW_API_URL:?Define BOOKFLOW_API_URL en .env}/api/v1/webhooks/whatsapp/${WHATSAPP_WEBHOOK_TOKEN:?Define WHATSAPP_WEBHOOK_TOKEN en .env}
+      WEBHOOK_GLOBAL_WEBHOOK_BY_EVENTS: "false"
+      WEBHOOK_EVENTS_MESSAGES_UPSERT: "true"
+      WEBHOOK_EVENTS_CONNECTION_UPDATE: "true"
+      QRCODE_LIMIT: "30"
+      CONFIG_SESSION_PHONE_CLIENT: Bookflow
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      TZ: ${AUTOMATION_TIMEZONE:-America/Bogota}
+      NODE_OPTIONS: --max-old-space-size=384
+    expose:
+      - "8080"
+    volumes:
+      - evolution_instances:/evolution/instances
+    depends_on:
+      - evolution-db
+
+  evolution-db:
+    image: postgres:16-alpine
+    container_name: bookflow-evolution-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: evolution
+      POSTGRES_PASSWORD: ${EVOLUTION_DB_PASSWORD}
+      POSTGRES_DB: evolution
+    # Ajustes para poca memoria.
+    command: postgres -c shared_buffers=32MB -c max_connections=20 -c work_mem=2MB
+    volumes:
+      - evolution_db:/var/lib/postgresql/data
+
+  # Opcional: solo arranca con --profile n8n.
   n8n:
     image: docker.n8n.io/n8nio/n8n:2.50.8
     container_name: bookflow-n8n
     restart: unless-stopped
+    profiles: ["n8n"]
     environment:
-      N8N_HOST: ${N8N_DOMAIN:?Define N8N_DOMAIN en .env}
+      N8N_HOST: ${N8N_DOMAIN:-n8n.localhost}
       N8N_PROTOCOL: https
       N8N_PORT: "5678"
-      WEBHOOK_URL: https://${N8N_DOMAIN}/
+      WEBHOOK_URL: https://${N8N_DOMAIN:-n8n.localhost}/
       N8N_PROXY_HOPS: "1"
-      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Define N8N_ENCRYPTION_KEY en .env}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-}
       GENERIC_TIMEZONE: ${AUTOMATION_TIMEZONE:-America/Bogota}
       TZ: ${AUTOMATION_TIMEZONE:-America/Bogota}
       N8N_DIAGNOSTICS_ENABLED: "false"
@@ -34,15 +99,18 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      N8N_DOMAIN: ${N8N_DOMAIN}
+      EVOLUTION_DOMAIN: ${EVOLUTION_DOMAIN}
+      N8N_DOMAIN: ${N8N_DOMAIN:-n8n.localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
-      - n8n
+      - evolution
 
 volumes:
+  evolution_instances:
+  evolution_db:
   n8n_data:
   caddy_data:
   caddy_config:

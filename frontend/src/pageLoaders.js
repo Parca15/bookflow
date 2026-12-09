@@ -17,6 +17,7 @@ export const pageLoaders = {
   '/companies': () => import('./pages/CompaniesPage'),
   '/users': () => import('./pages/UsersPage'),
   '/roles': () => import('./pages/RolesPage'),
+  '/settings': () => import('./pages/SettingsPage'),
   '*': () => import('./pages/NotFoundPage'),
 }
 

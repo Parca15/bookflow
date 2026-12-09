@@ -121,4 +121,18 @@ describe('Layout extras', () => {
     renderWithProviders(<Layout />)
     expect(await screen.findByText('Caja abierta', { selector: 'button' })).toBeInTheDocument()
   })
+
+  it('shows Configuración only to business admins', async () => {
+    mockUser({ role: 'ADMIN', permissions: [] })
+    const user = userEvent.setup()
+    const { unmount } = renderWithProviders(<Layout />)
+    await user.click(screen.getByRole('button', { name: 'Administración' }))
+    expect(navLabels()).toContain('Configuración')
+    unmount()
+
+    mockUser({ role: 'RECEPTIONIST', permissions: [] })
+    renderWithProviders(<Layout />)
+    await user.click(screen.getByRole('button', { name: 'Administración' }))
+    expect(navLabels()).not.toContain('Configuración')
+  })
 })

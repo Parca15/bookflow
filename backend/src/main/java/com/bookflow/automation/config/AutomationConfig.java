@@ -1,5 +1,6 @@
 package com.bookflow.automation.config;
 
+import com.bookflow.automation.whatsapp.WhatsappProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,7 +14,7 @@ import java.time.Duration;
 @Configuration
 @EnableAsync
 @EnableScheduling
-@EnableConfigurationProperties(AutomationProperties.class)
+@EnableConfigurationProperties({AutomationProperties.class, WhatsappProperties.class})
 public class AutomationConfig {
 
     @Bean

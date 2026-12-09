@@ -1,5 +1,10 @@
 # n8n + WhatsApp: notificaciones y agendamiento de citas
 
+> **Recomendado ahora:** WhatsApp directo con Evolution API (API no oficial, sin Meta y sin n8n),
+> configurable por cada negocio desde la pantalla **Configuración**. Ver
+> [`WHATSAPP_EVOLUTION.md`](WHATSAPP_EVOLUTION.md). Esta guía de n8n + Cloud API sigue
+> funcionando como alternativa.
+
 Esta integración hace dos cosas:
 
 1. **Notifica al cliente por WhatsApp** cuando su cita se crea, se reprograma o se cancela, y le envía un **recordatorio** antes de la cita.
@@ -143,8 +148,8 @@ una VM **e2-micro** del plan *Always Free* de Google Cloud (1 GB de RAM, 30 GB d
 6. De nuevo por SSH:
    ```bash
    cd bookflow/deploy/n8n
-   cp .env.example .env && nano .env   # N8N_DOMAIN y N8N_ENCRYPTION_KEY
-   docker compose up -d
+   cp .env.example .env && nano .env   # N8N_DOMAIN y N8N_ENCRYPTION_KEY (y los de Evolution)
+   docker compose --profile n8n up -d
    ```
 7. Abre `https://n8n.tudominio.com` y crea la cuenta de dueño de n8n.
 8. En **Render → bookflow-api → Environment**, define:

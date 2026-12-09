@@ -37,3 +37,15 @@ automation:
   timezone: ${AUTOMATION_TIMEZONE:America/Bogota}
   default-country-code: ${AUTOMATION_COUNTRY_CODE:57}
   reminder-hours-before: ${AUTOMATION_REMINDER_HOURS:24}
+
+# WhatsApp por API no oficial (Evolution API). Sin EVOLUTION_API_URL los avisos directos
+# quedan apagados y la pantalla de configuración muestra que falta el servidor.
+whatsapp:
+  provider: ${WHATSAPP_PROVIDER:evolution}
+  evolution:
+    url: ${EVOLUTION_API_URL:}
+    api-key: ${EVOLUTION_API_KEY:}
+    instance-prefix: ${EVOLUTION_INSTANCE_PREFIX:bookflow}
+  # Token que va en la URL del webhook que Evolution llama con los mensajes entrantes.
+  webhook-token: ${WHATSAPP_WEBHOOK_TOKEN:}
+  send-delay-ms: ${WHATSAPP_SEND_DELAY_MS:1500}

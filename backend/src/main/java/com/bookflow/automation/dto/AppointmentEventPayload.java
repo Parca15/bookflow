@@ -19,7 +19,8 @@ public record AppointmentEventPayload(
         Long id,
         String name,
         String phone,
-        String whatsappPhoneNumberId
+        String whatsappPhoneNumberId,
+        String address
     ) {
     }
 
