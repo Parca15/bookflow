@@ -32,3 +32,6 @@ Thumbs.db
 # OpenCode
 .opencode/
 CLEANUP_PLAN.md
+
+# Secretos del despliegue en Oracle
+deploy/oracle/.env
