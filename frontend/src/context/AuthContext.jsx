@@ -20,24 +20,23 @@ export function AuthProvider({ children }) {
           const parsedUser = JSON.parse(storedUser)
 
           try {
-            const { data } = await api.get(
-              `/api/v1/companies/${parsedUser.companyId}/users`
-            )
+            const { data: freshUser } = await authService.me()
 
-            const freshUser = data.find(u => u.email === parsedUser.email)
-
-            if (freshUser && freshUser.status === 'ACTIVE') {
+            if (freshUser?.status === 'ACTIVE') {
               setToken(storedToken)
               setUser(parsedUser)
             } else {
               logout()
             }
           } catch (err) {
-            if (err.response?.status === 403) {
+            const status = err.response?.status
+            if (status === 401 || status === 403 || status === 404) {
+              // Token vencido, inválido o usuario eliminado
+              logout()
+            } else {
+              // Error de red o del servidor: mantener la sesión guardada
               setToken(storedToken)
               setUser(parsedUser)
-            } else {
-              logout()
             }
           }
         } catch {

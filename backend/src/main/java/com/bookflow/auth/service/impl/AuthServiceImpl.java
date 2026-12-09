@@ -268,7 +268,7 @@ public class AuthServiceImpl implements AuthService {
             .fullName(user.getFullName())
             .role(user.getRole().getName())
             .roleLevel(user.getRole().getLevel())
-            .companyId(user.getCompany().getId())
+            .companyId(user.getCompany() == null ? null : user.getCompany().getId())
             .companyName(user.getCompany().getBusinessName())
             .permissions(
                 user.getRole().getPermissions() != null
@@ -280,10 +280,15 @@ public class AuthServiceImpl implements AuthService {
             .build();
     }
 
+    @Override
+    public UserResponse toUserResponse(User user) {
+        return toResponse(user);
+    }
+
     private UserResponse toResponse(User user) {
         return UserResponse.builder()
             .id(user.getId())
-            .companyId(user.getCompany().getId())
+            .companyId(user.getCompany() == null ? null : user.getCompany().getId())
             .email(user.getEmail())
             .fullName(user.getFullName())
             .role(user.getRole().getName())

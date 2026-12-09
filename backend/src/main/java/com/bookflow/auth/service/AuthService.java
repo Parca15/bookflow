@@ -1,5 +1,6 @@
 package com.bookflow.auth.service;
 
+import com.bookflow.auth.entity.User;
 import com.bookflow.auth.dto.request.LoginRequest;
 import com.bookflow.auth.dto.request.RegisterRequest;
 import com.bookflow.auth.dto.response.AuthResponse;
@@ -14,6 +15,8 @@ public interface AuthService {
     AuthResponse login(LoginRequest request);
 
     List<UserResponse> findAllByCompany(Long companyId);
+
+    UserResponse toUserResponse(User user);
 
     void deactivateUser(Long id);
 
