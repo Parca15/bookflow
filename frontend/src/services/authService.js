@@ -4,6 +4,9 @@ export const authService = {
   login: (email, password) =>
     api.post('/api/v1/auth/login', { email, password }),
   
+  me: () =>
+    api.get('/api/v1/auth/me'),
+
   register: (data) =>
     api.post('/api/v1/auth/register', data),
 

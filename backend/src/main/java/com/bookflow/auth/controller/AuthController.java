@@ -61,6 +61,14 @@ public class AuthController {
         );
     }
 
+    /** Usuario autenticado actual: lo usa el frontend para validar la sesión al recargar. */
+    @GetMapping("/me")
+    public ResponseEntity<UserResponse> me() {
+        return ResponseEntity.ok(
+            authService.toUserResponse(currentUserService.getCurrentUser())
+        );
+    }
+
     @PatchMapping("/users/{id}/deactivate")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
@@ -75,7 +83,8 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public void activateUser(@PathVariable Long id) {
-        authService.activateUser(id);
+        User user = currentUserService.getCurrentUser();
+        authService.activateUser(id, user.getId());
     }
 
     @DeleteMapping("/users/{id}")

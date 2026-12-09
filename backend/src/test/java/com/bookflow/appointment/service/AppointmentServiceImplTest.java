@@ -1,0 +1,397 @@
+package com.bookflow.appointment.service;
+
+import com.bookflow.appointment.dto.request.ApplyCouponRequest;
+import com.bookflow.appointment.dto.request.AppointmentServiceRequest;
+import com.bookflow.appointment.dto.request.CreateAppointmentRequest;
+import com.bookflow.appointment.dto.response.AppointmentResponse;
+import com.bookflow.appointment.entity.Appointment;
+import com.bookflow.appointment.entity.AppointmentItem;
+import com.bookflow.appointment.entity.AppointmentStatus;
+import com.bookflow.appointment.mapper.AppointmentMapper;
+import com.bookflow.appointment.repository.AppointmentRepository;
+import com.bookflow.appointment.service.impl.AppointmentServiceImpl;
+import com.bookflow.catalog.entity.Catalog;
+import com.bookflow.catalog.entity.CatalogStatus;
+import com.bookflow.catalog.repository.CatalogRepository;
+import com.bookflow.client.entity.Client;
+import com.bookflow.client.entity.ClientStatus;
+import com.bookflow.client.repository.ClientRepository;
+import com.bookflow.common.exception.ResourceNotFoundException;
+import com.bookflow.company.entity.Company;
+import com.bookflow.company.repository.CompanyRepository;
+import com.bookflow.employee.entity.Employee;
+import com.bookflow.employee.entity.EmployeeStatus;
+import com.bookflow.employee.repository.EmployeeRepository;
+import com.bookflow.promotion.entity.DiscountType;
+import com.bookflow.promotion.entity.Promotion;
+import com.bookflow.promotion.entity.PromotionStatus;
+import com.bookflow.promotion.service.PromotionService;
+import com.bookflow.schedule.entity.Schedule;
+import com.bookflow.schedule.entity.ScheduleDay;
+import com.bookflow.schedule.entity.ScheduleStatus;
+import com.bookflow.schedule.repository.ScheduleRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class AppointmentServiceImplTest {
+
+    private static final Long COMPANY_ID = 1L;
+
+    @Mock private AppointmentRepository appointmentRepository;
+    @Mock private AppointmentMapper appointmentMapper;
+    @Mock private CompanyRepository companyRepository;
+    @Mock private ClientRepository clientRepository;
+    @Mock private EmployeeRepository employeeRepository;
+    @Mock private CatalogRepository catalogRepository;
+    @Mock private ScheduleRepository scheduleRepository;
+    @Mock private PromotionService promotionService;
+
+    @InjectMocks
+    private AppointmentServiceImpl appointmentService;
+
+    private Company company;
+    private Client client;
+    private Employee employee;
+    private Catalog haircut;
+    private LocalDate date;
+
+    @BeforeEach
+    void setUp() {
+        company = new Company();
+        company.setId(COMPANY_ID);
+
+        client = new Client();
+        client.setId(10L);
+        client.setCompany(company);
+        client.setStatus(ClientStatus.ACTIVE);
+
+        employee = new Employee();
+        employee.setId(20L);
+        employee.setCompany(company);
+        employee.setStatus(EmployeeStatus.ACTIVE);
+
+        haircut = new Catalog();
+        haircut.setId(30L);
+        haircut.setCompany(company);
+        haircut.setStatus(CatalogStatus.ACTIVE);
+        haircut.setPrice(new BigDecimal("50000"));
+        haircut.setDurationMinutes(30);
+
+        date = LocalDate.now().plusDays(1);
+
+        Schedule schedule = new Schedule();
+        schedule.setStartTime(LocalTime.of(8, 0));
+        schedule.setEndTime(LocalTime.of(18, 0));
+        schedule.setStatus(ScheduleStatus.ACTIVE);
+
+        when(companyRepository.findById(COMPANY_ID)).thenReturn(Optional.of(company));
+        when(clientRepository.findById(10L)).thenReturn(Optional.of(client));
+        when(employeeRepository.findById(20L)).thenReturn(Optional.of(employee));
+        when(catalogRepository.findById(30L)).thenReturn(Optional.of(haircut));
+        when(scheduleRepository.findAllByEmployeeIdAndDayOfWeekAndStatus(
+            eq(20L), any(ScheduleDay.class), eq(ScheduleStatus.ACTIVE)))
+            .thenReturn(List.of(schedule));
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date))
+            .thenReturn(new ArrayList<>());
+        when(appointmentRepository.save(any(Appointment.class)))
+            .thenAnswer(inv -> inv.getArgument(0));
+        when(appointmentMapper.toResponse(any(Appointment.class)))
+            .thenAnswer(inv -> new AppointmentResponse());
+    }
+
+    private CreateAppointmentRequest request(LocalTime start) {
+        AppointmentServiceRequest service = new AppointmentServiceRequest();
+        service.setCatalogId(30L);
+        CreateAppointmentRequest req = new CreateAppointmentRequest();
+        req.setClientId(10L);
+        req.setEmployeeId(20L);
+        req.setAppointmentDate(date);
+        req.setStartTime(start);
+        req.setServices(List.of(service));
+        return req;
+    }
+
+    private Appointment existing(AppointmentStatus status, LocalTime start, LocalTime end) {
+        Appointment a = new Appointment();
+        a.setId(99L);
+        a.setStatus(status);
+        a.setStartTime(start);
+        a.setEndTime(end);
+        a.setAppointmentDate(date);
+        return a;
+    }
+
+    private Appointment appointmentWithSubtotal(String price) {
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(10, 0), LocalTime.of(10, 30));
+        AppointmentItem item = new AppointmentItem();
+        item.setPrice(new BigDecimal(price));
+        item.setDurationMinutes(30);
+        a.getServices().add(item);
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        return a;
+    }
+
+    private Promotion coupon(Long id, DiscountType type, String value) {
+        Promotion p = new Promotion();
+        p.setId(id);
+        p.setCode("CODE" + id);
+        p.setStatus(PromotionStatus.ACTIVE);
+        p.setDiscountType(type);
+        p.setDiscountValue(new BigDecimal(value));
+        p.setStartDate(LocalDateTime.now().minusDays(1));
+        p.setEndDate(LocalDateTime.now().plusDays(1));
+        p.setUsedCount(0);
+        when(promotionService.findEntityByCode(COMPANY_ID, p.getCode())).thenReturn(p);
+        return p;
+    }
+
+    private ApplyCouponRequest couponRequest(String code) {
+        ApplyCouponRequest r = new ApplyCouponRequest();
+        r.setCode(code);
+        return r;
+    }
+
+    // ---------- create ----------
+
+    @Test
+    void create_success_computesEndTimeAndTotals() {
+        AppointmentResponse response = appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0)));
+
+        ArgumentCaptor<Appointment> captor = ArgumentCaptor.forClass(Appointment.class);
+        verify(appointmentRepository).save(captor.capture());
+        Appointment saved = captor.getValue();
+        assertEquals(LocalTime.of(10, 30), saved.getEndTime());
+        assertEquals(AppointmentStatus.SCHEDULED, saved.getStatus());
+        assertEquals(1, saved.getServices().size());
+        assertEquals(new BigDecimal("50000"), response.getTotalPrice());
+        assertEquals(30, response.getTotalDurationMinutes());
+    }
+
+    @Test
+    void create_pastDate_throws() {
+        CreateAppointmentRequest req = request(LocalTime.of(10, 0));
+        req.setAppointmentDate(LocalDate.now().minusDays(1));
+
+        assertThrows(IllegalArgumentException.class, () -> appointmentService.create(COMPANY_ID, req));
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void create_clientFromOtherCompany_throws() {
+        Company other = new Company();
+        other.setId(2L);
+        client.setCompany(other);
+
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+    }
+
+    @Test
+    void create_inactiveEmployee_throws() {
+        employee.setStatus(EmployeeStatus.INACTIVE);
+
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+    }
+
+    @Test
+    void create_inactiveService_throws() {
+        haircut.setStatus(CatalogStatus.INACTIVE);
+
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+    }
+
+    @Test
+    void create_outsideSchedule_throws() {
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.create(COMPANY_ID, request(LocalTime.of(17, 45))));
+    }
+
+    @Test
+    void create_overlappingAppointment_throws() {
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date))
+            .thenReturn(List.of(existing(AppointmentStatus.SCHEDULED, LocalTime.of(10, 15), LocalTime.of(11, 0))));
+
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+    }
+
+    @Test
+    void create_overlapWithCancelledAppointment_isAllowed() {
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date))
+            .thenReturn(List.of(existing(AppointmentStatus.CANCELLED, LocalTime.of(10, 0), LocalTime.of(10, 30))));
+
+        assertDoesNotThrow(() -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+    }
+
+    @Test
+    void create_backToBackAppointment_isAllowed() {
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date))
+            .thenReturn(List.of(existing(AppointmentStatus.SCHEDULED, LocalTime.of(9, 30), LocalTime.of(10, 0))));
+
+        assertDoesNotThrow(() -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+    }
+
+    // ---------- status ----------
+
+    @Test
+    void findById_otherTenant_throwsNotFound() {
+        when(appointmentRepository.findByIdAndCompanyId(99L, 2L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> appointmentService.findById(2L, 99L));
+    }
+
+    @Test
+    void complete_fromScheduled_setsCompleted() {
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(10, 0), LocalTime.of(10, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+
+        appointmentService.complete(COMPANY_ID, 99L);
+
+        assertEquals(AppointmentStatus.COMPLETED, a.getStatus());
+    }
+
+    @Test
+    void complete_fromCancelled_throws() {
+        Appointment a = existing(AppointmentStatus.CANCELLED, LocalTime.of(10, 0), LocalTime.of(10, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+
+        assertThrows(IllegalArgumentException.class, () -> appointmentService.complete(COMPANY_ID, 99L));
+    }
+
+    @Test
+    void cancel_fromCancelled_throws() {
+        Appointment a = existing(AppointmentStatus.CANCELLED, LocalTime.of(10, 0), LocalTime.of(10, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+
+        assertThrows(IllegalArgumentException.class, () -> appointmentService.cancel(COMPANY_ID, 99L));
+    }
+
+    // ---------- coupons ----------
+
+    @Test
+    void applyCoupon_percentage_calculatesDiscountAndCountsUse() {
+        Appointment a = appointmentWithSubtotal("50000");
+        Promotion p = coupon(1L, DiscountType.PERCENTAGE, "10");
+
+        appointmentService.applyCoupon(COMPANY_ID, 99L, couponRequest("CODE1"));
+
+        assertEquals(new BigDecimal("5000.00"), a.getCouponDiscountAmount());
+        assertSame(p, a.getPromotion());
+        verify(promotionService).incrementUsedCount(p);
+        verify(promotionService, never()).decrementUsedCount(any());
+    }
+
+    @Test
+    void applyCoupon_fixedDiscount_isCappedAtSubtotal() {
+        Appointment a = appointmentWithSubtotal("20000");
+        coupon(1L, DiscountType.FIXED, "30000");
+
+        appointmentService.applyCoupon(COMPANY_ID, 99L, couponRequest("CODE1"));
+
+        assertEquals(new BigDecimal("20000.00"), a.getCouponDiscountAmount());
+    }
+
+    @Test
+    void applyCoupon_expired_throws() {
+        appointmentWithSubtotal("50000");
+        Promotion p = coupon(1L, DiscountType.PERCENTAGE, "10");
+        p.setEndDate(LocalDateTime.now().minusHours(1));
+
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.applyCoupon(COMPANY_ID, 99L, couponRequest("CODE1")));
+        verify(promotionService, never()).incrementUsedCount(any());
+    }
+
+    @Test
+    void applyCoupon_usageLimitReached_throws() {
+        appointmentWithSubtotal("50000");
+        Promotion p = coupon(1L, DiscountType.PERCENTAGE, "10");
+        p.setMaxUses(3);
+        p.setUsedCount(3);
+
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.applyCoupon(COMPANY_ID, 99L, couponRequest("CODE1")));
+    }
+
+    @Test
+    void applyCoupon_belowMinPurchase_throws() {
+        appointmentWithSubtotal("20000");
+        Promotion p = coupon(1L, DiscountType.PERCENTAGE, "10");
+        p.setMinPurchase(new BigDecimal("30000"));
+
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.applyCoupon(COMPANY_ID, 99L, couponRequest("CODE1")));
+    }
+
+    @Test
+    void applyCoupon_sameCouponTwice_throwsAndDoesNotCountAgain() {
+        Appointment a = appointmentWithSubtotal("50000");
+        Promotion p = coupon(1L, DiscountType.PERCENTAGE, "10");
+        a.setPromotion(p);
+
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.applyCoupon(COMPANY_ID, 99L, couponRequest("CODE1")));
+        verify(promotionService, never()).incrementUsedCount(any());
+    }
+
+    @Test
+    void applyCoupon_replacingCoupon_releasesPreviousUse() {
+        Appointment a = appointmentWithSubtotal("50000");
+        Promotion previous = coupon(1L, DiscountType.PERCENTAGE, "10");
+        Promotion next = coupon(2L, DiscountType.PERCENTAGE, "20");
+        a.setPromotion(previous);
+
+        appointmentService.applyCoupon(COMPANY_ID, 99L, couponRequest("CODE2"));
+
+        verify(promotionService).decrementUsedCount(previous);
+        verify(promotionService).incrementUsedCount(next);
+        assertSame(next, a.getPromotion());
+    }
+
+    @Test
+    void removeCoupon_releasesUseAndClearsDiscount() {
+        Appointment a = appointmentWithSubtotal("50000");
+        Promotion p = coupon(1L, DiscountType.PERCENTAGE, "10");
+        a.setPromotion(p);
+        a.setCouponDiscountAmount(new BigDecimal("5000"));
+
+        appointmentService.removeCoupon(COMPANY_ID, 99L);
+
+        verify(promotionService).decrementUsedCount(p);
+        assertNull(a.getPromotion());
+        assertNull(a.getCouponDiscountAmount());
+    }
+
+    @Test
+    void removeCoupon_withoutCoupon_doesNotTouchCounts() {
+        appointmentWithSubtotal("50000");
+
+        appointmentService.removeCoupon(COMPANY_ID, 99L);
+
+        verify(promotionService, never()).decrementUsedCount(any());
+    }
+}

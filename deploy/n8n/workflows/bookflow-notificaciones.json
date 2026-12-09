@@ -1,0 +1,102 @@
+{
+  "name": "Bookflow - Notificaciones de citas por WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "bookflow-events",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "3706193d-929c-500d-8528-d7836571b48f",
+      "name": "Evento de Bookflow",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bookflowWebhook",
+          "name": "Bookflow webhook"
+        }
+      },
+      "webhookId": "6c0f7a8e-bf01-4c55-9a39-2f3c9b7e0a01"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convierte el evento de Bookflow en un mensaje de plantilla de WhatsApp.\n// Las plantillas deben existir y estar APROBADAS en WhatsApp Manager con estos\n// nombres, idioma \"es\" y 5 variables de cuerpo:\n// {{1}} cliente, {{2}} negocio, {{3}} fecha, {{4}} hora, {{5}} servicios.\nconst GRAPH_URL = 'https://graph.facebook.com/v25.0';\nconst TEMPLATES = {\n  'appointment.created': 'bookflow_cita_confirmada',\n  'appointment.rescheduled': 'bookflow_cita_reprogramada',\n  'appointment.cancelled': 'bookflow_cita_cancelada',\n  'appointment.reminder': 'bookflow_cita_recordatorio',\n};\nconst LANGUAGE = 'es';\n\nconst out = [];\nfor (const item of $input.all()) {\n  const evt = item.json.body ?? item.json;\n  const a = evt.appointment ?? {};\n  const template = TEMPLATES[evt.event];\n  const to = a.client?.whatsapp;\n  const phoneNumberId = evt.company?.whatsappPhoneNumberId;\n\n  // Sin plantilla (p. ej. appointment.completed), sin teléfono o sin número del negocio: no se envía.\n  if (!template || !to || !phoneNumberId) continue;\n  // Las citas agendadas por el bot ya se confirmaron dentro del chat.\n  if (evt.event === 'appointment.created' && a.source === 'WHATSAPP') continue;\n\n  const [y, m, d] = String(a.date).split('-').map(Number);\n  const fecha = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('es-CO', {\n    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',\n  });\n  const [hh, mm] = String(a.startTime).split(':').map(Number);\n  const hora = `${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'a. m.' : 'p. m.'}`;\n  const servicios = (a.services ?? []).map(s => s.name).join(', ') || 'tu servicio';\n  const text = v => ({ type: 'text', text: String(v ?? '').slice(0, 200) || '-' });\n\n  out.push({ json: {\n    event: evt.event,\n    appointmentId: a.id,\n    url: `${GRAPH_URL}/${phoneNumberId}/messages`,\n    payload: {\n      messaging_product: 'whatsapp',\n      to,\n      type: 'template',\n      template: {\n        name: template,\n        language: { code: LANGUAGE },\n        components: [{\n          type: 'body',\n          parameters: [text(a.client?.name), text(evt.company?.name), text(fecha), text(hora), text(servicios)],\n        }],\n      },\n    },\n  }});\n}\nreturn out;\n"
+      },
+      "id": "465f91b0-73b2-5967-96d8-c9c5223d5ee0",
+      "name": "Preparar plantilla",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {}
+      },
+      "id": "f96dca0d-5e68-576f-ad64-81c8ff91f615",
+      "name": "Enviar por WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "waCloudApi",
+          "name": "WhatsApp Cloud API"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Evento de Bookflow": {
+      "main": [
+        [
+          {
+            "node": "Preparar plantilla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar plantilla": {
+      "main": [
+        [
+          {
+            "node": "Enviar por WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "id": "bfNotifCitas0001",
+  "active": false
+}

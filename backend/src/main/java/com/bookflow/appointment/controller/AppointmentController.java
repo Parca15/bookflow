@@ -5,6 +5,7 @@ import com.bookflow.appointment.dto.request.CreateAppointmentRequest;
 import com.bookflow.appointment.dto.request.UpdateAppointmentRequest;
 import com.bookflow.appointment.dto.response.AppointmentResponse;
 import com.bookflow.appointment.service.AppointmentService;
+import com.bookflow.common.security.TenantGuard;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -21,6 +22,7 @@ import java.util.List;
 public class AppointmentController {
 
     private final AppointmentService appointmentService;
+    private final TenantGuard tenantGuard;
 
     @PostMapping("/company/{companyId}")
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN') or hasRole('MANAGER') or hasRole('RECEPTIONIST')")
@@ -59,6 +61,8 @@ public class AppointmentController {
         @RequestParam LocalDate appointmentDate
     ) {
 
+        tenantGuard.requireEmployeeOfCurrentCompany(employeeId);
+
         return ResponseEntity.ok(
             appointmentService.findAllByEmployeeAndDate(
                 employeeId,
@@ -73,6 +77,8 @@ public class AppointmentController {
     findAllByClient(
         @PathVariable Long clientId
     ) {
+
+        tenantGuard.requireClientOfCurrentCompany(clientId);
 
         return ResponseEntity.ok(
             appointmentService.findAllByClient(clientId)

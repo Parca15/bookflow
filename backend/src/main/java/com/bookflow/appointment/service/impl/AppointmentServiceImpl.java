@@ -347,6 +347,17 @@ public class AppointmentServiceImpl implements AppointmentService {
                 request.getCode()
             );
 
+        Promotion previous = appointment.getPromotion();
+        if (
+            previous != null
+                && previous.getId() != null
+                && previous.getId().equals(promotion.getId())
+        ) {
+            throw new IllegalArgumentException(
+                "Este cupón ya está aplicado a la cita."
+            );
+        }
+
         if (promotion.getStatus() != PromotionStatus.ACTIVE) {
             throw new IllegalArgumentException(
                 "Este cupón no está activo."
@@ -374,13 +385,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
 
         BigDecimal subtotal =
-            appointment.getServices()
-                .stream()
-                .map(AppointmentItem::getPrice)
-                .reduce(
-                    BigDecimal.ZERO,
-                    BigDecimal::add
-                );
+            calculateSubtotal(appointment);
 
         if (
             promotion.getMinPurchase() != null
@@ -395,6 +400,10 @@ public class AppointmentServiceImpl implements AppointmentService {
             promotion,
             subtotal
         );
+
+        if (previous != null) {
+            promotionService.decrementUsedCount(previous);
+        }
 
         appointment.setPromotion(promotion);
         appointment.setCouponDiscountAmount(discount);
@@ -418,6 +427,12 @@ public class AppointmentServiceImpl implements AppointmentService {
             findAppointment(id, companyId);
 
         validateAppointmentCanBeModified(appointment);
+
+        if (appointment.getPromotion() != null) {
+            promotionService.decrementUsedCount(
+                appointment.getPromotion()
+            );
+        }
 
         appointment.setPromotion(null);
         appointment.setCouponDiscountAmount(null);
@@ -822,32 +837,9 @@ public class AppointmentServiceImpl implements AppointmentService {
     private ScheduleDay convertToScheduleDay(
         LocalDate appointmentDate
     ) {
-
-        return switch (
-            appointmentDate.getDayOfWeek()
-        ) {
-
-            case MONDAY ->
-                ScheduleDay.MONDAY;
-
-            case TUESDAY ->
-                ScheduleDay.TUESDAY;
-
-            case WEDNESDAY ->
-                ScheduleDay.WEDNESDAY;
-
-            case THURSDAY ->
-                ScheduleDay.THURSDAY;
-
-            case FRIDAY ->
-                ScheduleDay.FRIDAY;
-
-            case SATURDAY ->
-                ScheduleDay.SATURDAY;
-
-            case SUNDAY ->
-                ScheduleDay.SUNDAY;
-        };
+        return ScheduleDay.valueOf(
+            appointmentDate.getDayOfWeek().name()
+        );
     }
 
     private void validateAppointmentOverlap(
@@ -932,6 +924,18 @@ public class AppointmentServiceImpl implements AppointmentService {
         );
     }
 
+    private BigDecimal calculateSubtotal(
+        Appointment appointment
+    ) {
+        return appointment.getServices()
+            .stream()
+            .map(AppointmentItem::getPrice)
+            .reduce(
+                BigDecimal.ZERO,
+                BigDecimal::add
+            );
+    }
+
     private AppointmentResponse buildResponse(
         Appointment appointment
     ) {
@@ -942,13 +946,7 @@ public class AppointmentServiceImpl implements AppointmentService {
             );
 
         BigDecimal totalPrice =
-            appointment.getServices()
-                .stream()
-                .map(AppointmentItem::getPrice)
-                .reduce(
-                    BigDecimal.ZERO,
-                    BigDecimal::add
-                );
+            calculateSubtotal(appointment);
 
         int totalDuration =
             appointment.getServices()
