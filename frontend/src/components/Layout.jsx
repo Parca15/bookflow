@@ -235,7 +235,6 @@ export default function Layout() {
               <p className="text-sm font-semibold truncate">{user?.fullName}</p>
               <p className="text-xs truncate text-apple-secondary">
                 {user?.role ? (ROLE_LABELS[user.role] || user.role) : 'Sin rol'}
-                {user?.roleLevel ? ` · Nivel ${user.roleLevel}` : ''}
               </p>
             </div>
           </div>

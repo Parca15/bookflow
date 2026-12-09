@@ -475,21 +475,21 @@
 /* Menú lateral. El color sale de --sidebar-*; los textos y bordes de adentro usan
    las mismas variables de la app, reasignadas para fondo oscuro. */
 .sidebar-ink {
-  --sidebar-bg: linear-gradient(180deg, #5B2615 0%, #46190D 100%);
-  --sidebar-panel: rgba(255, 255, 255, 0.07);
-  --sidebar-active: rgba(255, 255, 255, 0.12);
-  --sidebar-indicator: #F7B28C;
-  --sidebar-avatar-bg: #F7B28C;
-  --sidebar-avatar-fg: #46190D;
+  --sidebar-bg: #F4F2EF;
+  --sidebar-panel: #FFFFFF;
+  --sidebar-active: #FFFFFF;
+  --sidebar-indicator: #C95A2B;
+  --sidebar-avatar-bg: #1C1917;
+  --sidebar-avatar-fg: #F5EFE6;
   background: var(--sidebar-bg);
-  color: #FBEFE8;
-  --apple-text: #FBEFE8;
-  --apple-secondary: #D9B5A4;
-  --apple-hover: rgba(255, 255, 255, 0.07);
-  --apple-border: rgba(255, 255, 255, 0.1);
-  --c-emerald-400: 110 231 183;
-  --c-amber-400: 252 211 77;
+  border-right: 1px solid #E7E5E4;
+  color: #1C1917;
+  --apple-text: #1C1917;
+  --apple-secondary: #6B635A;
+  --apple-hover: rgba(0, 0, 0, 0.04);
+  --apple-border: #E7E5E4;
 }
+.sidebar-ink .sidebar-link.is-active { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
 .sidebar-panel { background: var(--sidebar-panel); }
 .sidebar-avatar { background: var(--sidebar-avatar-bg); color: var(--sidebar-avatar-fg); }
 .sidebar-link { color: var(--apple-secondary); }
@@ -505,7 +505,24 @@
   border-radius: 0 3px 3px 0;
   background: var(--sidebar-indicator);
 }
+/* En modo oscuro la barra pasa a carbón cálido */
 .dark .sidebar-ink {
-  --sidebar-bg: #1F1512;
+  --sidebar-bg: #1A1715;
+  --sidebar-panel: rgba(255, 255, 255, 0.06);
+  --sidebar-active: rgba(255, 255, 255, 0.1);
+  --sidebar-indicator: #E8804F;
+  --sidebar-avatar-bg: #E8804F;
+  --sidebar-avatar-fg: #1A1715;
+  border-right-color: #2B2724;
+  color: #F5EFE6;
+  --apple-text: #F5EFE6;
+  --apple-secondary: #A8A096;
+  --apple-hover: rgba(255, 255, 255, 0.06);
+  --apple-border: #2B2724;
 }
+.dark .sidebar-ink .sidebar-link.is-active { box-shadow: none; }
 .sidebar-ink .text-brand-500 { color: var(--sidebar-indicator); }
+.sidebar-ink .bg-emerald-400 { background-color: #10B981; }
+.sidebar-ink .bg-amber-400 { background-color: #D97706; }
+.dark .sidebar-ink .bg-emerald-400 { background-color: #34D399; }
+.dark .sidebar-ink .bg-amber-400 { background-color: #FBBF24; }

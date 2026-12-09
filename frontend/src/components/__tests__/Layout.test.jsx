@@ -66,7 +66,8 @@ describe('Layout', () => {
     mockUser({ role: 'MANAGER', roleLevel: 50 })
     renderWithProviders(<Layout />)
     expect(await screen.findByText('Ana Pérez')).toBeInTheDocument()
-    expect(screen.getByText('Gerente · Nivel 50')).toBeInTheDocument()
+    expect(screen.getByText('Gerente')).toBeInTheDocument()
+    expect(screen.queryByText(/Nivel/)).not.toBeInTheDocument()
   })
 
   it('logs out and goes to /login when the cash register is closed', async () => {
