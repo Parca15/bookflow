@@ -1,4 +1,4 @@
-import html2pdf from 'html2pdf.js'
+import { downloadPdf } from '../utils/pdf'
 import { X, Download, Ticket } from 'lucide-react'
 import { fmt, methodLabels } from '../utils/format'
 
@@ -23,7 +23,7 @@ export default function InvoicePDF({ appointment, client, company, services, pay
       html2canvas: { scale: 2, useCORS: true },
       jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
     }
-    html2pdf().set(opt).from(element).save()
+    downloadPdf(element, opt)
   }
 
   return (

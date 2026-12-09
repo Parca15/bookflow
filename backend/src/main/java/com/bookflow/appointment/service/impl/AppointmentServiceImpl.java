@@ -114,6 +114,29 @@ public class AppointmentServiceImpl implements AppointmentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<AppointmentResponse> findAllByCompanyAndDateRange(
+        Long companyId,
+        LocalDate from,
+        LocalDate to
+    ) {
+        if (to.isBefore(from)) {
+            throw new IllegalArgumentException(
+                "La fecha final no puede ser anterior a la inicial."
+            );
+        }
+
+        return toResponses(
+            appointmentRepository
+                .findAllByCompanyIdAndAppointmentDateBetweenOrderByAppointmentDateAscStartTimeAsc(
+                    companyId,
+                    from,
+                    to
+                )
+        );
+    }
+
+    @Override
     public AppointmentResponse update(
         Long companyId,
         Long id,
@@ -247,8 +270,6 @@ public class AppointmentServiceImpl implements AppointmentService {
     }
 
     private List<AppointmentResponse> toResponses(List<Appointment> appointments) {
-        return appointments.stream()
-            .map(responseBuilder::build)
-            .toList();
+        return responseBuilder.buildAll(appointments);
     }
 }

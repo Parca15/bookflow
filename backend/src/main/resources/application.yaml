@@ -5,8 +5,24 @@ spring:
   profiles:
     active: dev
 
+  jpa:
+    # Las respuestas se arman dentro de los servicios; no hace falta tener la
+    # sesión abierta durante toda la petición (en prod quedaba activo por defecto).
+    open-in-view: false
+    properties:
+      hibernate:
+        # Carga las relaciones perezosas (servicios de una cita, catálogo,
+        # cliente, promoción...) en lotes con IN (...) en vez de una consulta
+        # por fila. Evita el problema N+1 en listados y reportes.
+        default_batch_fetch_size: 100
+
 server:
   port: 8080
+  # Comprime las respuestas JSON grandes (listas de citas, historial de cajas).
+  compression:
+    enabled: true
+    mime-types: application/json,text/plain
+    min-response-size: 2048
 
 jwt:
   secret: ${JWT_SECRET}

@@ -21,7 +21,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import html2pdf from 'html2pdf.js'
+import { downloadPdf } from '../utils/pdf'
 import {
   MONTHS,
   PAYMENT_KEYS,
@@ -127,7 +127,7 @@ export default function ReportsPage() {
         html2canvas: { scale: 2, useCORS: true },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
       }
-      await html2pdf().set(opt).from(reportRef.current).save()
+      await downloadPdf(reportRef.current, opt)
       toast.success('PDF descargado')
     } catch (e) {
       toast.error('Error al generar PDF')
