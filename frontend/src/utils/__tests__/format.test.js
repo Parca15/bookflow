@@ -108,3 +108,19 @@ describe('toLocalISODate', () => {
     expect(toLocalISODate(new Date(2026, 0, 5, 0, 5))).toBe('2026-01-05')
   })
 })
+
+describe('matchesSearch', () => {
+  it('ignores accents and case', async () => {
+    const { matchesSearch, normalizeText } = await import('../format')
+    expect(normalizeText('  JOSÉ Peña ')).toBe('jose pena')
+    expect(matchesSearch('jose', 'José Pérez')).toBe(true)
+    expect(matchesSearch('PEREZ', 'José Pérez')).toBe(true)
+  })
+
+  it('matches any field and treats an empty query as a match', async () => {
+    const { matchesSearch } = await import('../format')
+    expect(matchesSearch('', 'x')).toBe(true)
+    expect(matchesSearch('123', 'Ana', undefined, '10123')).toBe(true)
+    expect(matchesSearch('zzz', 'Ana', null)).toBe(false)
+  })
+})

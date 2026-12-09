@@ -368,3 +368,9 @@
     }
   }
 }
+/* Los campos con ícono a la izquierda (buscadores) conservan su espacio también en
+   pantallas pequeñas, donde las reglas responsive de .input-field cambian el padding */
+@layer utilities {
+  .input-field.pl-9 { padding-left: 2.25rem; }
+  .input-field.pl-10 { padding-left: 2.5rem; }
+}

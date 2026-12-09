@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor, fireEvent } from '@testing-library/react'
+import { screen, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import toast from 'react-hot-toast'
 import PromotionsPage from '../PromotionsPage'
@@ -146,23 +146,24 @@ describe('PromotionsPage', () => {
 
   it('deactivates a promotion after confirmation', async () => {
     promotionService.deactivate.mockResolvedValue({})
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     const user = userEvent.setup()
     await renderPage()
 
     await user.click(screen.getByRole('button', { name: 'Desactivar' }))
 
-    expect(window.confirm).toHaveBeenCalledWith('¿Desactivar "Verano"?')
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByText('¿Desactivar "Verano"?')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Desactivar' }))
     await waitFor(() => expect(promotionService.deactivate).toHaveBeenCalledWith(3, 1))
     expect(toast.success).toHaveBeenCalledWith('Promoción desactivada')
   })
 
   it('does nothing when deactivation is not confirmed', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false)
     const user = userEvent.setup()
     await renderPage()
 
     await user.click(screen.getByRole('button', { name: 'Desactivar' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
 
     expect(promotionService.deactivate).not.toHaveBeenCalled()
   })

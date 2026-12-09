@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import useConfirm from '../hooks/useConfirm'
+import { matchesSearch } from '../utils/format'
 
 const EMPTY_FORM = { name: '', documentNumber: '', email: '', phone: '', position: '' }
 
@@ -29,6 +31,7 @@ const DAY_LABELS = {
 
 export default function EmployeesPage() {
   const { user } = useAuth()
+  const [confirm, confirmDialog] = useConfirm()
   const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -114,7 +117,7 @@ export default function EmployeesPage() {
   }
 
   const handleDelete = async (emp) => {
-    if (!confirm(`¿Desactivar a "${emp.name}"? Podrás reactivarlo después.`)) return
+    if (!(await confirm({ title: 'Desactivar empleado', message: `¿Desactivar a "${emp.name}"? Podrás reactivarlo después.`, confirmText: 'Desactivar' }))) return
     try {
       await employeeService.delete(user.companyId, emp.id)
       toast.success('Empleado desactivado')
@@ -164,7 +167,7 @@ export default function EmployeesPage() {
   }
 
   const handleDeleteSchedule = async (scheduleId) => {
-    if (!confirm('¿Eliminar este horario?')) return
+    if (!(await confirm({ title: 'Eliminar horario', message: '¿Eliminar este horario?', confirmText: 'Eliminar', danger: true }))) return
     try {
       await employeeService.deleteSchedule(user.companyId, scheduleId)
       toast.success('Horario eliminado')
@@ -175,8 +178,7 @@ export default function EmployeesPage() {
   }
 
   const filtered = employees.filter((e) =>
-    e.name?.toLowerCase().includes(search.toLowerCase()) ||
-    e.documentNumber?.includes(search)
+    matchesSearch(search, e.name, e.documentNumber, e.position)
   )
 
   if (loading) {
@@ -189,6 +191,7 @@ export default function EmployeesPage() {
 
   return (
     <div>
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
         <div>
           <h1 className="text-3xl font-bold">Empleados</h1>

@@ -12,6 +12,8 @@ import {
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import useConfirm from '../hooks/useConfirm'
+import { matchesSearch } from '../utils/format'
 
 const DOC_TYPES = [
   { value: 'CC', label: 'Cédula de Ciudadanía' },
@@ -29,6 +31,7 @@ const EMPTY_FORM = { businessName: '', documentType: 'NIT', documentNumber: '', 
 
 export default function CompaniesPage() {
   const { user } = useAuth()
+  const [confirm, confirmDialog] = useConfirm()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -103,7 +106,7 @@ export default function CompaniesPage() {
   }
 
   const handleDelete = async (item) => {
-    if (!confirm(`¿Desactivar "${item.businessName}"? Podrás reactivarla después.`)) return
+    if (!(await confirm({ title: 'Desactivar empresa', message: `¿Desactivar "${item.businessName}"? Podrás reactivarla después.`, confirmText: 'Desactivar' }))) return
     try {
       await companyService.delete(item.id)
       toast.success('Empresa desactivada')
@@ -114,8 +117,12 @@ export default function CompaniesPage() {
   }
 
   const handleDeletePermanent = async (item) => {
-    if (!confirm(`⚠️ ¿ELIMINAR PERMANENTEMENTE "${item.businessName}"?\n\nEsta acción eliminará TODOS los datos de la empresa:\n- Usuarios\n- Clientes\n- Citas\n- Pagos\n- Gastos\n- Catálogo\n- Empleados\n- Roles\n\nEsta acción NO se puede deshacer.`)) return
-    if (!confirm('¿Estás ABSOLUTAMENTE seguro? Escribe "ELIMINAR" mentalmente y confirma.')) return
+    if (!(await confirm({
+      title: 'Eliminar empresa permanentemente',
+      message: `¿Eliminar PERMANENTEMENTE "${item.businessName}"?\n\nSe borrarán TODOS sus datos: usuarios, clientes, citas, pagos, gastos, catálogo, empleados y roles.\n\nEsta acción NO se puede deshacer.`,
+      confirmText: 'Eliminar todo',
+      danger: true,
+    }))) return
     try {
       await companyService.deletePermanent(item.id)
       toast.success('Empresa eliminada permanentemente')
@@ -136,8 +143,7 @@ export default function CompaniesPage() {
   }
 
   const filtered = items.filter((i) =>
-    i.businessName?.toLowerCase().includes(search.toLowerCase()) ||
-    i.documentNumber?.includes(search)
+    matchesSearch(search, i.businessName, i.documentNumber)
   )
 
   if (loading) {
@@ -150,6 +156,7 @@ export default function CompaniesPage() {
 
   return (
     <div>
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
         <div>
           <h1 className="text-3xl font-bold">Empresas</h1>

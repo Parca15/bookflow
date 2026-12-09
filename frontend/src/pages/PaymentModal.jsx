@@ -1,8 +1,16 @@
-import { X, CheckCircle, DollarSign, FileText } from 'lucide-react'
+import { CheckCircle, DollarSign, FileText, Banknote, CreditCard, ArrowLeftRight, CircleEllipsis } from 'lucide-react'
+import Modal from '../components/Modal'
 import { fmt, methodLabels, PAYABLE } from './calendarHelpers'
 import { formatNumberWithDots, parseFormattedNumber } from '../utils/format'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
+
+const METHOD_ICONS = {
+  CASH: Banknote,
+  CARD: CreditCard,
+  TRANSFER: ArrowLeftRight,
+  OTHER: CircleEllipsis,
+}
 
 export default function PaymentModal({
   isOpen, onClose, appointment, clientMap, payments, totalPaid, balance,
@@ -10,6 +18,9 @@ export default function PaymentModal({
 }) {
   const navigate = useNavigate()
   if (!isOpen || !appointment) return null
+
+  const enteredAmount = Number(parseFormattedNumber(paymentForm.amount)) || 0
+  const exceedsBalance = balance > 0 && enteredAmount > balance
 
   const couponDiscount = appointment.couponDiscountAmount || 0
   const couponCode = appointment.couponCode || null
@@ -27,16 +38,12 @@ export default function PaymentModal({
   }
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3">
-      <div className="bg-[var(--apple-card)] rounded-2xl border border-apple-border p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-lg">
-            Cita #{appointment.id} — {clientMap[appointment.clientId] || `Cliente #${appointment.clientId}`}
-          </h3>
-          <button onClick={onClose} aria-label="Cerrar" className="text-apple-secondary hover:text-apple-text">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      closeLabel="Cerrar"
+      title={`Cita #${appointment.id} — ${clientMap?.[appointment.clientId] || `Cliente #${appointment.clientId}`}`}
+    >
 
         <div className="bg-stone-100 rounded-xl p-3 mb-4 space-y-2">
           <div className="flex items-center justify-between">
@@ -88,20 +95,48 @@ export default function PaymentModal({
                   required
                   style={{ minHeight: '48px' }}
                   disabled={saving}
+                  aria-invalid={exceedsBalance || undefined}
+                  aria-describedby="pay-amount-help"
                 />
+                <div id="pay-amount-help" className="mt-1.5 flex flex-wrap items-center gap-2">
+                  {exceedsBalance ? (
+                    <span className="text-xs text-red-600">Supera el saldo pendiente ({fmt(balance)})</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPaymentForm({ ...paymentForm, amount: formatNumberWithDots(String(balance)) })}
+                      className="text-xs font-medium text-brand-600 hover:underline"
+                    >
+                      Usar saldo completo ({fmt(balance)})
+                    </button>
+                  )}
+                </div>
               </div>
-              <div>
-                <label className="label" htmlFor="pay-method">Método</label>
-                <select id="pay-method"
-                  className="input-field"
-                  value={paymentForm.paymentMethod}
-                  onChange={(e) => setPaymentForm({ ...paymentForm, paymentMethod: e.target.value })}
-                  style={{ minHeight: '48px' }}
-                >
-                  {Object.entries(methodLabels).map(([key, label]) => (
-                    <option key={key} value={key}>{label}</option>
-                  ))}
-                </select>
+            </div>
+            <div>
+              <span className="label" id="pay-method-label">Método</span>
+              <div role="radiogroup" aria-labelledby="pay-method-label" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {Object.entries(methodLabels).map(([key, label]) => {
+                  const Icon = METHOD_ICONS[key] || CircleEllipsis
+                  const active = paymentForm.paymentMethod === key
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setPaymentForm({ ...paymentForm, paymentMethod: key })}
+                      className={`flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-brand-500 bg-brand-500/15 text-brand-600'
+                          : 'border-apple-border text-apple-secondary hover:bg-apple-hover'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      {label}
+                    </button>
+                  )
+                })}
               </div>
             </div>
             <div>
@@ -156,7 +191,6 @@ export default function PaymentModal({
             </div>
           ))}
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

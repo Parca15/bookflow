@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route } from 'react-router-dom'
 import toast from 'react-hot-toast'
@@ -71,7 +71,25 @@ describe('DayPanel', () => {
     await user.click(screen.getByRole('button', { name: /Completar/ }))
     expect(onStatusChange).toHaveBeenCalledWith(scheduled, appointmentService.complete)
     await user.click(screen.getByRole('button', { name: /Cancelar/ }))
+    // Cancelar pide confirmación antes de llamar al servicio
+    expect(onStatusChange).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('¿Cancelar la cita de Laura Gómez a las 09:00?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Sí, cancelar cita' }))
     expect(onStatusChange).toHaveBeenCalledWith(scheduled, appointmentService.cancel)
+  })
+
+  it('does not cancel when the confirmation is dismissed', async () => {
+    const user = userEvent.setup()
+    const { onStatusChange } = renderPanel()
+    await user.click(screen.getByRole('button', { name: /^Cancelar$/ }))
+    const dialog = screen.getByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: /^Cancelar$/ }))
+    expect(onStatusChange).not.toHaveBeenCalled()
+  })
+
+  it('marks fully paid appointments', () => {
+    renderPanel({ paidAppointments: new Set([1]) })
+    expect(screen.getByText('Pagada')).toBeInTheDocument()
   })
 
   it('opens the payment modal for full and partial payments', async () => {

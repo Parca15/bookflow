@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { catalogService } from '../services/catalogService'
-import { fmt, formatNumberWithDots, parseFormattedNumber } from '../utils/format'
+import { fmt, formatNumberWithDots, parseFormattedNumber, matchesSearch } from '../utils/format'
 import { BentoCard } from '../components/BentoCard'
 import Pagination from '../components/Pagination'
 import {
@@ -16,11 +16,13 @@ import {
   X,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import useConfirm from '../hooks/useConfirm'
 
 const EMPTY_FORM = { name: '', price: '', durationMinutes: '' }
 
 export default function CatalogPage() {
   const { user } = useAuth()
+  const [confirm, confirmDialog] = useConfirm()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -105,7 +107,7 @@ export default function CatalogPage() {
   }
 
   const handleDelete = async (item) => {
-    if (!confirm(`¿Desactivar "${item.name}"? Podrás reactivarlo después.`)) return
+    if (!(await confirm({ title: 'Desactivar servicio', message: `¿Desactivar "${item.name}"? Podrás reactivarlo después.`, confirmText: 'Desactivar' }))) return
     try {
       await catalogService.delete(user.companyId, item.id)
       toast.success('Servicio desactivado')
@@ -126,7 +128,7 @@ export default function CatalogPage() {
   }
 
   const filtered = items.filter((i) =>
-    i.name?.toLowerCase().includes(search.toLowerCase())
+    matchesSearch(search, i.name, i.description)
   )
 
   if (loading) {
@@ -139,6 +141,7 @@ export default function CatalogPage() {
 
   return (
     <div>
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
         <div>
           <h1 className="text-3xl font-bold">Catálogo</h1>

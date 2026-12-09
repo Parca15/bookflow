@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { expenseService } from '../services/expenseService'
 import { cashService } from '../services/cashService'
-import { fmt, methodLabels, formatNumberWithDots, parseFormattedNumber, toLocalISODate } from '../utils/format'
+import { fmt, methodLabels, formatNumberWithDots, parseFormattedNumber, toLocalISODate, matchesSearch } from '../utils/format'
 import { categoryLabels } from './expenseCategories'
 import { BentoStatCard } from '../components/BentoCard'
 import {
@@ -87,8 +87,7 @@ export default function ExpensesPage() {
 
   const filtered = expenses.filter(
     (x) =>
-      x.description?.toLowerCase().includes(search.toLowerCase()) ||
-      categoryLabels[x.category]?.toLowerCase().includes(search.toLowerCase())
+      matchesSearch(search, x.description, categoryLabels[x.category])
   )
 
   if (loading) {

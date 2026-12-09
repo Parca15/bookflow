@@ -13,7 +13,7 @@ const catalog = [
 ]
 
 // Envuelve el modal con el mismo estado que usan las páginas
-function Harness({ onSave = vi.fn((e) => e.preventDefault()), onClose = vi.fn(), saving = false, catalogItems = catalog }) {
+function Harness({ onSave = vi.fn((e) => e.preventDefault()), onClose = vi.fn(), saving = false, catalogItems = catalog, clientItems = clients }) {
   const [form, setForm] = useState(emptyAppointmentForm('2026-12-09', '10:00'))
   const { selectedServices, totalPrice, totalMinutes } = summarizeServices(catalogItems, form.serviceIds)
   return (
@@ -23,7 +23,7 @@ function Harness({ onSave = vi.fn((e) => e.preventDefault()), onClose = vi.fn(),
         onClose={onClose}
         createForm={form}
         setCreateForm={setForm}
-        clients={clients}
+        clients={clientItems}
         employees={employees}
         catalog={catalogItems}
         selectedServices={selectedServices}
@@ -119,5 +119,29 @@ describe('CreateAppointmentModal', () => {
     render(<Harness onClose={onClose} />)
     await user.click(screen.getByRole('button', { name: 'Cerrar' }))
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('explains what is missing while the button is disabled', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    expect(screen.getByText('Falta elegir cliente, empleado y al menos un servicio')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Cliente'), '1')
+    expect(screen.getByText('Falta elegir empleado y al menos un servicio')).toBeInTheDocument()
+  })
+
+  it('filters long client lists ignoring accents and selects a single match', async () => {
+    const many = [
+      ...clients,
+      { id: 3, firstName: 'José', lastName: 'Pérez' },
+      { id: 4, firstName: 'María', lastName: 'López' },
+      { id: 5, firstName: 'Andrés', lastName: 'Díaz' },
+      { id: 6, firstName: 'Sofía', lastName: 'Ríos' },
+      { id: 7, firstName: 'Lucas', lastName: 'Mora' },
+    ]
+    const user = userEvent.setup()
+    render(<Harness clientItems={many} />)
+    await user.type(screen.getByLabelText('Buscar cliente'), 'jose')
+    expect(screen.queryByRole('option', { name: 'Laura Gómez' })).not.toBeInTheDocument()
+    expect(formState().clientId).toBe('3')
   })
 })

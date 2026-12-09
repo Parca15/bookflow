@@ -6,6 +6,7 @@ import Pagination from '../components/Pagination'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { Users, Plus, Edit2, Trash2, RotateCcw, Search, X } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { matchesSearch } from '../utils/format'
 
 const EMPTY_FORM = {
   firstName: '', lastName: '', documentType: 'CC', documentNumber: '',
@@ -144,8 +145,7 @@ export default function ClientsPage() {
   const fullName = (c) => `${c.firstName || ''} ${c.lastName || ''}`.trim()
 
   const filtered = clients.filter((c) =>
-    fullName(c).toLowerCase().includes(search.toLowerCase()) ||
-    c.documentNumber?.includes(search)
+    matchesSearch(search, fullName(c), c.documentNumber, c.phone, c.email)
   )
 
   if (loading) {

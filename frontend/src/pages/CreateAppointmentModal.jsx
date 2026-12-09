@@ -1,27 +1,81 @@
+import { useState, useEffect } from 'react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { X, Plus, CheckSquare, Square } from 'lucide-react'
+import { Plus, CheckSquare, Square, Search } from 'lucide-react'
+import Modal from '../components/Modal'
 import { fmt, addMinutes, clientName } from './calendarHelpers'
+import { matchesSearch } from '../utils/format'
+
+// A partir de cuántos elementos mostramos un buscador encima de la lista
+const SEARCH_THRESHOLD = 6
+
+// Qué le falta al formulario para poder crear la cita (para explicar el botón deshabilitado)
+export function missingFields(form) {
+  const missing = []
+  if (!form.clientId) missing.push('cliente')
+  if (!form.employeeId) missing.push('empleado')
+  if (form.serviceIds.length === 0) missing.push('al menos un servicio')
+  return missing
+}
+
+function joinSpanish(items) {
+  if (items.length <= 1) return items.join('')
+  return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`
+}
 
 export default function CreateAppointmentModal({
   isOpen, onClose, createForm, setCreateForm, clients, employees, catalog,
   selectedServices, totalPrice, totalMinutes, onSave, saving, onToggleService
 }) {
+  const [clientQuery, setClientQuery] = useState('')
+  const [serviceQuery, setServiceQuery] = useState('')
+
+  // Al abrir de nuevo el formulario, limpiar las búsquedas anteriores
+  useEffect(() => {
+    if (isOpen) { setClientQuery(''); setServiceQuery('') }
+  }, [isOpen])
+
   if (!isOpen) return null
 
+  const dateLabel = createForm.appointmentDate
+    ? format(new Date(createForm.appointmentDate + 'T12:00:00'), "d 'de' MMMM", { locale: es })
+    : ''
+
+  // La opción ya elegida se mantiene visible aunque no coincida con la búsqueda
+  const visibleClients = clients.filter((c) =>
+    String(c.id) === String(createForm.clientId) ||
+    matchesSearch(clientQuery, clientName(c), c.documentNumber, c.phone)
+  )
+  const visibleCatalog = catalog.filter((c) =>
+    createForm.serviceIds.includes(c.id) || matchesSearch(serviceQuery, c.name)
+  )
+  const missing = missingFields(createForm)
+
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3">
-      <div className="bg-[var(--apple-card)] rounded-2xl border border-apple-border p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-lg">Nueva cita — {format(new Date(createForm.appointmentDate + 'T12:00:00'), "d 'de' MMMM", { locale: es })}</h3>
-          <button onClick={onClose} aria-label="Cerrar" className="text-apple-secondary hover:text-apple-text">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Modal isOpen={isOpen} onClose={onClose} title={`Nueva cita — ${dateLabel}`} maxWidth="max-w-lg" closeLabel="Cerrar">
         <form onSubmit={onSave} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+            <div className={clients.length > SEARCH_THRESHOLD ? 'sm:col-span-2' : ''}>
               <label className="label" htmlFor="apt-client">Cliente</label>
+              {clients.length > SEARCH_THRESHOLD && (
+                <div className="relative mb-2">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-apple-secondary" />
+                  <input
+                    type="search"
+                    className="input-field pl-9"
+                    placeholder="Buscar por nombre, documento o teléfono"
+                    aria-label="Buscar cliente"
+                    value={clientQuery}
+                    onChange={(e) => {
+                      const q = e.target.value
+                      setClientQuery(q)
+                      // Si la búsqueda deja un único cliente, lo seleccionamos de una vez
+                      const matches = clients.filter((c) => matchesSearch(q, clientName(c), c.documentNumber, c.phone))
+                      if (q && matches.length === 1) setCreateForm({ ...createForm, clientId: String(matches[0].id) })
+                    }}
+                  />
+                </div>
+              )}
               <select id="apt-client"
                 className="input-field"
                 value={createForm.clientId}
@@ -29,7 +83,7 @@ export default function CreateAppointmentModal({
                 style={{ minHeight: '48px' }}
               >
                 <option value="">Seleccionar...</option>
-                {clients.map((c) => (
+                {visibleClients.map((c) => (
                   <option key={c.id} value={c.id}>{clientName(c)}</option>
                 ))}
               </select>
@@ -87,14 +141,28 @@ export default function CreateAppointmentModal({
           </div>
 
           <div>
-            <label className="label">Servicios</label>
-            <div className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto border border-apple-border rounded-xl p-3">
-              {catalog.map((c) => (
+            <label className="label" id="apt-services-label">Servicios</label>
+            {catalog.length > SEARCH_THRESHOLD && (
+              <div className="relative mb-2">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-apple-secondary" />
+                <input
+                  type="search"
+                  className="input-field pl-9"
+                  placeholder="Buscar servicio"
+                  aria-label="Buscar servicio"
+                  value={serviceQuery}
+                  onChange={(e) => setServiceQuery(e.target.value)}
+                />
+              </div>
+            )}
+            <div role="group" aria-labelledby="apt-services-label" className="grid grid-cols-1 gap-2 max-h-56 overflow-y-auto border border-apple-border rounded-xl p-3">
+              {visibleCatalog.map((c) => (
                 <button
                   key={c.id}
                   type="button"
+                  aria-pressed={createForm.serviceIds.includes(c.id)}
                   onClick={() => onToggleService(c.id)}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-left transition-colors ${
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-left transition-colors ${
                     createForm.serviceIds.includes(c.id)
                       ? 'bg-brand-500/20 text-brand-600'
                       : 'bg-apple-hover text-apple-secondary hover:bg-stone-100'
@@ -108,6 +176,9 @@ export default function CreateAppointmentModal({
               ))}
               {catalog.length === 0 && (
                 <p className="text-sm text-apple-secondary text-center py-2">No hay servicios en el catálogo</p>
+              )}
+              {catalog.length > 0 && visibleCatalog.length === 0 && (
+                <p className="text-sm text-apple-secondary text-center py-2">Ningún servicio coincide con “{serviceQuery}”</p>
               )}
             </div>
           </div>
@@ -143,8 +214,12 @@ export default function CreateAppointmentModal({
             {saving ? 'Creando...' : 'Crear cita'}
             <Plus className="w-5 h-5 ml-2" />
           </button>
+          {missing.length > 0 && !saving && (
+            <p className="text-sm text-apple-secondary text-center -mt-2" role="status">
+              Falta elegir {joinSpanish(missing)}
+            </p>
+          )}
         </form>
-      </div>
-    </div>
+    </Modal>
   )
 }

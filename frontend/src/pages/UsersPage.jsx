@@ -5,9 +5,11 @@ import { companyService } from '../services/companyService'
 import { roleService } from '../services/roleService'
 import { Users, X, Plus, Trash2, RotateCcw } from 'lucide-react'
 import toast from 'react-hot-toast'
+import useConfirm from '../hooks/useConfirm'
 
 export default function UsersPage() {
   const { user } = useAuth()
+  const [confirm, confirmDialog] = useConfirm()
   const [users, setUsers] = useState([])
   const [companies, setCompanies] = useState([])
   const [roles, setRoles] = useState([])
@@ -105,7 +107,7 @@ export default function UsersPage() {
   }
 
   const handleDeactivate = async (u) => {
-    if (!confirm(`¿Desactivar a "${u.fullName}"? No podrá iniciar sesión.`)) return
+    if (!(await confirm({ title: 'Desactivar usuario', message: `¿Desactivar a "${u.fullName}"? No podrá iniciar sesión.`, confirmText: 'Desactivar' }))) return
     try {
       await authService.deactivate(u.id)
       toast.success('Usuario desactivado')
@@ -126,7 +128,7 @@ export default function UsersPage() {
   }
 
   const handleDelete = async (u) => {
-    if (!confirm(`¿ELIMINAR PERMANENTEMENTE a "${u.fullName}"? Esta acción no se puede deshacer.`)) return
+    if (!(await confirm({ title: 'Eliminar usuario', message: `¿Eliminar permanentemente a "${u.fullName}"? Esta acción no se puede deshacer.`, confirmText: 'Eliminar', danger: true }))) return
     try {
       await authService.delete(u.id)
       toast.success('Usuario eliminado permanentemente')
@@ -148,6 +150,7 @@ export default function UsersPage() {
 
   return (
     <div>
+      {confirmDialog}
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold">Usuarios</h1>

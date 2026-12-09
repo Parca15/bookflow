@@ -27,7 +27,7 @@ import {
 import { formatNumberWithDots, parseFormattedNumber, toLocalISODate } from '../utils/format'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, format, addMonths } from 'date-fns'
+import { startOfMonth, endOfMonth, startOfWeek, endOfWeek, eachDayOfInterval, format, addMonths, isSameMonth } from 'date-fns'
 import { es } from 'date-fns/locale'
 
 export default function CalendarPage() {
@@ -139,6 +139,15 @@ export default function CalendarPage() {
   }
 
   const selectedDayApts = getAppointmentsForDate(selectedDate)
+
+  // En celular el panel del día queda debajo del calendario: lo llevamos a la vista
+  const handleSelectDate = (day) => {
+    setSelectedDate(day)
+    if (!isSameMonth(day, currentDate)) setCurrentDate(day)
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      requestAnimationFrame(() => document.getElementById('day-panel')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
+    }
+  }
 
   const openCreateForm = (date) => {
     const missing = missingSetupMessage({ clients, employees, catalog })
@@ -272,19 +281,19 @@ export default function CalendarPage() {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
-          <h1 className="text-3xl font-bold">Calendario</h1>
-          <p className="text-apple-secondary mt-1">{format(currentDate, 'MMMM yyyy', { locale: es })}</p>
+          <h1 className="text-2xl sm:text-3xl font-bold">Calendario</h1>
+          <p className="text-apple-secondary mt-1 capitalize">{format(currentDate, 'MMMM yyyy', { locale: es })}</p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => setCurrentDate(addMonths(currentDate, -1))} className="btn-secondary px-3 py-2"><ChevronLeft className="w-5 h-5" /></button>
+          <button onClick={() => setCurrentDate(addMonths(currentDate, -1))} className="btn-secondary px-3 py-2" aria-label="Mes anterior" title="Mes anterior"><ChevronLeft className="w-5 h-5" /></button>
           <button onClick={() => { setCurrentDate(new Date()); setSelectedDate(new Date()) }} className="btn-secondary px-3 py-2">Hoy</button>
-          <button onClick={() => setCurrentDate(addMonths(currentDate, 1))} className="btn-secondary px-3 py-2"><ChevronRight className="w-5 h-5" /></button>
+          <button onClick={() => setCurrentDate(addMonths(currentDate, 1))} className="btn-secondary px-3 py-2" aria-label="Mes siguiente" title="Mes siguiente"><ChevronRight className="w-5 h-5" /></button>
           <button onClick={() => openCreateForm(selectedDate)} className="btn-primary ml-2"><Plus className="w-5 h-5" />Nueva cita</button>
         </div>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-4">
-        <CalendarGrid calendarDays={calendarDays} currentDate={currentDate} selectedDate={selectedDate} onSelectDate={setSelectedDate} getStatusCounts={getStatusCounts} />
+        <CalendarGrid calendarDays={calendarDays} currentDate={currentDate} selectedDate={selectedDate} onSelectDate={handleSelectDate} getStatusCounts={getStatusCounts} />
         <DayPanel selectedDate={selectedDate} selectedDayApts={selectedDayApts} clientMap={clientMap} onOpenCreateForm={openCreateForm} onStatusChange={handleStatusChange} onOpenPaymentModal={openPaymentModal} onOpenInvoiceModal={openInvoiceModal} onOpenCouponModal={openCouponModal} cashOpen={cashOpen} paidAppointments={paidAppointments} appointmentService={appointmentService} />
       </div>
 
