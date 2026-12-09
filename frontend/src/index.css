@@ -5,24 +5,24 @@
 /* ============ VARIABLES — IDENTIDAD BOOKFLOW (claro / oscuro) ============ */
 @layer base {
   :root, .force-light {
-    --apple-bg: #F6F5FB;
+    --apple-bg: #FAF7F2;
     --apple-card: #FFFFFF;
-    --apple-surface: #EFEDF7;
-    --apple-text: #1B1928;
-    --apple-secondary: #696680;
-    --apple-border: #E2DFEE;
-    --apple-hover: #F0EEF8;
+    --apple-surface: #F1EDE6;
+    --apple-text: #1C1917;
+    --apple-secondary: #6B635A;
+    --apple-border: #E7E1D8;
+    --apple-hover: #F3EFE8;
     --apple-brand: rgb(var(--c-brand-500));
     --apple-brand-light: rgb(var(--c-brand-400));
     --apple-brand-bg: rgb(var(--c-brand-500) / 0.08);
     --apple-brand-bg-soft: rgb(var(--c-brand-500) / 0.04);
     --apple-surface-solid: #FFFFFF;
     --apple-modal: rgba(255, 255, 255, 0.96);
-    --apple-scrim: rgba(27, 25, 40, 0.06);
-    --apple-shadow: 0 1px 3px rgba(27,25,40,0.04), 0 1px 2px rgba(27,25,40,0.06);
-    --apple-shadow-md: 0 4px 12px rgba(27,25,40,0.08), 0 2px 4px rgba(27,25,40,0.04);
-    --apple-shadow-lg: 0 12px 28px rgba(27,25,40,0.1), 0 4px 8px rgba(27,25,40,0.06);
-    --apple-shadow-sm: 0 1px 2px rgba(27,25,40,0.04);
+    --apple-scrim: rgba(28, 25, 23, 0.06);
+    --apple-shadow: 0 1px 3px rgba(28,25,23,0.04), 0 1px 2px rgba(28,25,23,0.06);
+    --apple-shadow-md: 0 4px 12px rgba(28,25,23,0.08), 0 2px 4px rgba(28,25,23,0.04);
+    --apple-shadow-lg: 0 12px 28px rgba(28,25,23,0.1), 0 4px 8px rgba(28,25,23,0.06);
+    --apple-shadow-sm: 0 1px 2px rgba(28,25,23,0.04);
     --apple-brand-shadow: 0 4px 16px rgb(var(--c-brand-500) / 0.28);
     --apple-success: #10B98A;
     --apple-error: #E5484D;
@@ -32,15 +32,15 @@
   }
 
   .dark {
-    --apple-bg: #0E0D14;
-    --apple-card: #17161F;
-    --apple-surface: #1D1B27;
-    --apple-text: #EDEBF5;
-    --apple-secondary: #A29FB6;
-    --apple-border: #2B2938;
-    --apple-hover: #232130;
-    --apple-surface-solid: #17161F;
-    --apple-modal: rgba(23, 22, 31, 0.97);
+    --apple-bg: #141210;
+    --apple-card: #1D1A17;
+    --apple-surface: #24201C;
+    --apple-text: #F2EDE6;
+    --apple-secondary: #A8A096;
+    --apple-border: #322D28;
+    --apple-hover: #2A2520;
+    --apple-surface-solid: #1D1A17;
+    --apple-modal: rgba(29, 26, 23, 0.97);
     --apple-scrim: rgba(0, 0, 0, 0.3);
     --apple-shadow: 0 1px 2px rgba(0,0,0,0.4);
     --apple-shadow-md: 0 4px 12px rgba(0,0,0,0.45), 0 2px 4px rgba(0,0,0,0.3);
@@ -53,7 +53,7 @@
   /* Bloques que se exportan a PDF: siempre en claro */
   .dark .force-light {
     background-color: #FFFFFF;
-    color: #1B1928;
+    color: #1C1917;
     color-scheme: light;
   }
 }
@@ -204,13 +204,13 @@
 
   /* BUTTONS */
   .btn-primary {
-    background: linear-gradient(135deg, #7C5CF0, #6142D6);
+    background: linear-gradient(135deg, #3A3531, #1C1917);
     color: white;
     border-radius: 1rem;
     padding: 0.75rem 1.75rem;
     font-weight: 600;
     font-size: 1rem;
-    box-shadow: 0 2px 8px rgb(var(--c-brand-500) / 0.28);
+    box-shadow: 0 2px 8px rgba(28, 25, 23, 0.25);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -221,7 +221,7 @@
   }
 
   .btn-primary:hover {
-    box-shadow: 0 4px 16px rgb(var(--c-brand-500) / 0.38);
+    box-shadow: 0 4px 16px rgba(28, 25, 23, 0.32);
   }
 
   .btn-primary:active {
@@ -296,7 +296,7 @@
   .bento-stat-brand { @apply bg-brand-500/20 text-brand-600; }
   .bento-stat-green { @apply bg-mint-500/20 text-mint-600; }
   .bento-stat-blue { @apply bg-brand-500/20 text-brand-600; }
-  .bento-stat-orange { @apply bg-coral-500/15 text-coral-600; }
+  .bento-stat-orange { @apply bg-accent-500/15 text-accent-600; }
   .bento-stat-red { @apply bg-red-500/20 text-red-700; }
   .bento-stat-purple { @apply bg-brand-400/20 text-brand-600; }
 }
@@ -444,8 +444,16 @@
 }
 
 /* En oscuro el tono 600 de la marca se aclara para usarlo como texto; como fondo de
-   botón con letra blanca se mantiene el violeta intenso para que se lea bien. */
+   botón con letra blanca se mantiene el terracota intenso para que se lea bien. */
 .dark .bg-brand-600,
-.dark .hover\:bg-brand-600:hover { background-color: #6744DC; }
-.dark .hover\:bg-brand-700:hover { background-color: #5534B8; }
+.dark .hover\:bg-brand-600:hover { background-color: #B24C22; }
+.dark .hover\:bg-brand-700:hover { background-color: #943E1E; }
 .dark .force-light .bg-brand-600 { background-color: rgb(var(--c-brand-600)); }
+
+/* Botón principal: carbón en modo claro, terracota en modo oscuro (el carbón no
+   resaltaría sobre el fondo oscuro) */
+.dark .btn-primary {
+  background: linear-gradient(135deg, #D9622F, #B24C22);
+  box-shadow: 0 2px 10px rgb(201 90 43 / 0.3);
+}
+.dark .btn-primary:hover { box-shadow: 0 4px 18px rgb(201 90 43 / 0.4); }

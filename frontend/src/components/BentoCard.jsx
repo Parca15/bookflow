@@ -20,7 +20,7 @@ export function BentoStatCard({ icon: Icon, label, value, color = 'brand', trend
     brand: 'bg-brand-500/20 text-brand-600',
     green: 'bg-mint-500/20 text-mint-600',
     blue: 'bg-brand-500/20 text-brand-600',
-    orange: 'bg-coral-500/15 text-coral-600',
+    orange: 'bg-accent-500/15 text-accent-600',
     red: 'bg-red-500/20 text-red-700',
     purple: 'bg-brand-400/20 text-brand-600',
   }

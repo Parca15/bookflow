@@ -224,7 +224,7 @@ export default function Layout() {
             </button>
           )}
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 shrink-0 rounded-full bg-gradient-to-br from-brand-500 to-coral-400 flex items-center justify-center">
+            <div className="w-9 h-9 shrink-0 rounded-full bg-gradient-to-br from-brand-500 to-accent-400 flex items-center justify-center">
               <span className="text-xs font-semibold text-white">
                 {user?.fullName?.charAt(0) || 'U'}
               </span>

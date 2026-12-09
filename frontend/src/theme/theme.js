@@ -3,7 +3,7 @@
 // cargue React para que la página no parpadee en blanco al abrir en modo oscuro.
 export const THEME_KEY = 'bookflow-theme'
 
-const THEME_COLORS = { light: '#F6F5FB', dark: '#0E0D14' }
+const THEME_COLORS = { light: '#FAF7F2', dark: '#141210' }
 
 export function getStoredTheme() {
   try {

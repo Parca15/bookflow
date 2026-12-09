@@ -39,9 +39,9 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen grid lg:grid-cols-2" style={{ backgroundColor: 'var(--apple-bg)' }}>
       {/* Panel de marca (solo en pantallas grandes) */}
-      <aside className="hidden lg:flex relative overflow-hidden flex-col justify-between p-12 text-white bg-gradient-to-br from-[#7C5CF0] via-[#5B3BC9] to-[#2E1D6B]">
-        <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#FF8566]/25 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-[28rem] h-[28rem] rounded-full bg-[#9C84FB]/30 blur-3xl pointer-events-none" />
+      <aside className="hidden lg:flex relative overflow-hidden flex-col justify-between p-12 text-white bg-gradient-to-br from-[#3A3531] via-[#1C1917] to-[#0C0A09]">
+        <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-[#E2683C]/25 blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-[28rem] h-[28rem] rounded-full bg-[#B8863A]/15 blur-3xl pointer-events-none" />
         <div className="relative flex items-center gap-3">
           <LogoMark size={44} />
           <span className="text-2xl font-bold tracking-tight">BookFlow</span>

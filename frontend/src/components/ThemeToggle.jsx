@@ -21,7 +21,7 @@ export default function ThemeToggle({ className = '' }) {
     >
       <span
         className={`absolute top-0.5 left-0.5 flex h-6 w-6 items-center justify-center rounded-full shadow-apple-md transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-          isDark ? 'translate-x-6 bg-[#2A2640]' : 'translate-x-0 bg-white'
+          isDark ? 'translate-x-6 bg-[#2E2A26]' : 'translate-x-0 bg-white'
         }`}
       >
         <Sun
@@ -32,7 +32,7 @@ export default function ThemeToggle({ className = '' }) {
         />
         <Moon
           aria-hidden="true"
-          className={`absolute h-4 w-4 text-[#C9BCFF] transition-all duration-300 ${
+          className={`absolute h-4 w-4 text-[#F2C9A8] transition-all duration-300 ${
             isDark ? 'opacity-100 rotate-0 scale-100' : 'opacity-0 rotate-90 scale-50'
           }`}
         />

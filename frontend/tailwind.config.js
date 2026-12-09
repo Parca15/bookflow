@@ -16,31 +16,31 @@ import plugin from 'tailwindcss/plugin'
 
 const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
 
-// Identidad BookFlow: violeta "iris" como color principal y coral como acento
+// Identidad BookFlow: carbón (botones y texto) con terracota como color de marca
+// para acentos, enlaces y el menú activo; latón como acento secundario.
 const brand = {
-  50: '#F5F3FF', 100: '#ECE8FF', 200: '#DAD2FF', 300: '#BDAEFF', 400: '#9C84FB',
-  500: '#7C5CF0', 600: '#6744DC', 700: '#5534B8', 800: '#462D94', 900: '#3A2877', 950: '#22164A',
+  50: '#FDF4EF', 100: '#FBE5D9', 200: '#F6C8B0', 300: '#EFA27E', 400: '#E2743F',
+  500: '#C95A2B', 600: '#B24C22', 700: '#943E1E', 800: '#78341D', 900: '#632D1B', 950: '#36150B',
 }
-const coral = {
-  50: '#FFF4F1', 100: '#FFE6DF', 200: '#FFCDBF', 300: '#FFA994', 400: '#FF8566',
-  500: '#F7653F', 600: '#E04A24', 700: '#BA3A1A', 800: '#99321A', 900: '#7E2E1B', 950: '#44140A',
+const accent = {
+  50: '#FBF7EF', 100: '#F4EAD5', 200: '#E8D3AA', 300: '#D9B77A', 400: '#CC9F55',
+  500: '#B8863A', 600: '#9A6C2E', 700: '#7B5527', 800: '#634424', 900: '#523920', 950: '#2E1F10',
 }
 const mint = {
   50: '#ECFDF7', 100: '#D1FAEC', 200: '#A7F3D9', 300: '#6EE7C0', 400: '#34D3A2',
   500: '#10B98A', 600: '#059670', 700: '#04785C', 800: '#065F4A', 900: '#064E3E', 950: '#022C24',
 }
 
-// Grises con un toque violeta para que combinen con la marca (antes `stone` era
-// cálido y en modo oscuro se veía marrón). gray y stone comparten la misma escala.
+// Grises cálidos que acompañan al carbón. gray y stone comparten la misma escala.
 const ink = {
-  50: '#F8F7FB', 100: '#EFEEF5', 200: '#E2E0EB', 300: '#CBC8D8', 400: '#9F9BB2',
-  500: '#77738C', 600: '#5C5872', 700: '#47445B', 800: '#2E2C3D', 900: '#211F2D', 950: '#16151F',
+  50: '#FAF8F5', 100: '#F3F0EB', 200: '#E6E1DA', 300: '#D0C9BF', 400: '#A39B90',
+  500: '#7A7268', 600: '#5D564E', 700: '#46403A', 800: '#2E2A26', 900: '#221F1C', 950: '#171513',
 }
 
 // Solo las paletas que usa la app, para no inflar el CSS con variables sin uso
 const NEUTRALS = { gray: ink, stone: ink }
 const CHROMATIC = {
-  brand, coral, mint,
+  brand, accent, mint,
   red: defaultColors.red, emerald: defaultColors.emerald, green: defaultColors.green,
   amber: defaultColors.amber, yellow: defaultColors.yellow, orange: defaultColors.orange,
   blue: defaultColors.blue, purple: defaultColors.purple,
