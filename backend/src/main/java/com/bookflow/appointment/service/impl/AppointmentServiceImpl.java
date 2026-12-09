@@ -347,6 +347,17 @@ public class AppointmentServiceImpl implements AppointmentService {
                 request.getCode()
             );
 
+        Promotion previous = appointment.getPromotion();
+        if (
+            previous != null
+                && previous.getId() != null
+                && previous.getId().equals(promotion.getId())
+        ) {
+            throw new IllegalArgumentException(
+                "Este cupón ya está aplicado a la cita."
+            );
+        }
+
         if (promotion.getStatus() != PromotionStatus.ACTIVE) {
             throw new IllegalArgumentException(
                 "Este cupón no está activo."
@@ -396,6 +407,10 @@ public class AppointmentServiceImpl implements AppointmentService {
             subtotal
         );
 
+        if (previous != null) {
+            promotionService.decrementUsedCount(previous);
+        }
+
         appointment.setPromotion(promotion);
         appointment.setCouponDiscountAmount(discount);
         appointment.setCouponAppliedAt(now);
@@ -418,6 +433,12 @@ public class AppointmentServiceImpl implements AppointmentService {
             findAppointment(id, companyId);
 
         validateAppointmentCanBeModified(appointment);
+
+        if (appointment.getPromotion() != null) {
+            promotionService.decrementUsedCount(
+                appointment.getPromotion()
+            );
+        }
 
         appointment.setPromotion(null);
         appointment.setCouponDiscountAmount(null);

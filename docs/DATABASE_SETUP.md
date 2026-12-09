@@ -82,10 +82,12 @@ SELECT rp.module FROM role_permissions rp WHERE rp.role_id = 2;
 | Variable | Valor |
 |----------|-------|
 | `SPRING_PROFILES_ACTIVE` | `prod` |
-| `DB_URL` | `jdbc:postgresql://ep-rough-bird-axvzpu6t-pooler.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require` |
-| `DB_USERNAME` | `neondb_owner` |
-| `DB_PASSWORD` | `npg_LEHY0ubn3NZC` |
-| `JWT_SECRET` | `bookflowSecretKeyForJwt2026ProductionMin32Chars!!` |
+| `DB_URL` | `jdbc:postgresql://<host-de-neon>/neondb?sslmode=require` |
+| `DB_USERNAME` | Usuario de Neon |
+| `DB_PASSWORD` | Contraseña de Neon (configurar solo en el panel de Render) |
+| `JWT_SECRET` | Cadena aleatoria de al menos 32 caracteres, por ejemplo `openssl rand -base64 48` |
+
+> Nunca escribas estos valores en el repositorio. En `render.yaml` están marcados con `sync: false`, así que se configuran desde el panel de Render.
 | `CORS_ORIGINS` | `https://bookflow.h6cy6knypg.workers.dev,http://localhost:5173` |
 
 ---

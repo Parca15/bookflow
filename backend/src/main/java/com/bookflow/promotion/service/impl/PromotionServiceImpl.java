@@ -173,6 +173,13 @@ public class PromotionServiceImpl implements PromotionService {
         return promotionRepository.save(promotion);
     }
 
+    @Override
+    public Promotion decrementUsedCount(Promotion promotion) {
+        int current = promotion.getUsedCount() == null ? 0 : promotion.getUsedCount();
+        promotion.setUsedCount(Math.max(0, current - 1));
+        return promotionRepository.save(promotion);
+    }
+
     private Promotion findPromotion(Long companyId, Long promotionId) {
         return promotionRepository.findByIdAndCompanyId(promotionId, companyId)
             .orElseThrow(() -> new ResourceNotFoundException("No se encontró la promoción con id: " + promotionId));
