@@ -5,6 +5,7 @@ import com.bookflow.appointment.entity.AppointmentItem;
 import com.bookflow.appointment.entity.AppointmentStatus;
 import com.bookflow.appointment.repository.AppointmentRepository;
 import com.bookflow.common.exception.ResourceNotFoundException;
+import com.bookflow.einvoice.provider.EInvoiceStatus;
 import com.bookflow.invoice.dto.response.InvoiceResponse;
 import com.bookflow.invoice.entity.Invoice;
 import com.bookflow.invoice.entity.InvoiceStatus;
@@ -55,10 +56,19 @@ public class InvoiceServiceImpl
             );
         }
 
-        BigDecimal total =
+        BigDecimal subtotal =
             calculateAppointmentTotal(
                 appointment
             );
+
+        // El cupón ya rebajó lo que paga el cliente: la factura debe decir lo mismo.
+        BigDecimal discount =
+            appointment.getCouponDiscountAmount() != null
+                ? appointment.getCouponDiscountAmount()
+                : BigDecimal.ZERO;
+
+        BigDecimal total =
+            subtotal.subtract(discount).max(BigDecimal.ZERO);
 
         Invoice invoice = new Invoice();
 
@@ -77,7 +87,7 @@ public class InvoiceServiceImpl
         );
 
         invoice.setSubtotal(
-            total
+            subtotal
         );
 
         invoice.setTotal(
@@ -144,6 +154,14 @@ public class InvoiceServiceImpl
 
             throw new IllegalArgumentException(
                 "La factura ya está cancelada."
+            );
+        }
+
+        if (invoice.getEinvoiceStatus() ==
+            EInvoiceStatus.ACCEPTED) {
+
+            throw new IllegalArgumentException(
+                "La factura ya fue validada por la DIAN: para anularla se necesita una nota crédito."
             );
         }
 

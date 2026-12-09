@@ -58,6 +58,15 @@ public class InvoiceMapper {
             invoice.getStatus()
         );
 
+        response.setEinvoiceStatus(invoice.getEinvoiceStatus());
+        response.setEinvoiceKind(invoice.getEinvoiceKind());
+        response.setEinvoiceNumber(invoice.getEinvoiceNumber());
+        response.setEinvoiceKey(invoice.getEinvoiceKey());
+        response.setEinvoiceQr(invoice.getEinvoiceQr());
+        response.setEinvoicePdfUrl(invoice.getEinvoicePdfUrl());
+        response.setEinvoiceMessage(invoice.getEinvoiceMessage());
+        response.setEinvoiceSentAt(invoice.getEinvoiceSentAt());
+
         return response;
     }
 }

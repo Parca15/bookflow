@@ -1,6 +1,9 @@
 package com.bookflow.invoice.entity;
 
 import com.bookflow.appointment.entity.Appointment;
+import com.bookflow.einvoice.provider.EInvoiceDocumentKind;
+import com.bookflow.einvoice.provider.EInvoiceProviderType;
+import com.bookflow.einvoice.provider.EInvoiceStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -73,4 +76,42 @@ public class Invoice {
         length = 20
     )
     private InvoiceStatus status;
+
+    // ------------------------------------------------ facturación electrónica DIAN
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "einvoice_status", nullable = false, length = 20)
+    private EInvoiceStatus einvoiceStatus = EInvoiceStatus.NOT_SENT;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "einvoice_provider", length = 20)
+    private EInvoiceProviderType einvoiceProvider;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "einvoice_kind", length = 20)
+    private EInvoiceDocumentKind einvoiceKind;
+
+    /** Prefijo + consecutivo de la resolución DIAN, p. ej. "FE1024". */
+    @Column(name = "einvoice_number", length = 30)
+    private String einvoiceNumber;
+
+    /** Empresa dueña del consecutivo (para que sea único por negocio). */
+    @Column(name = "einvoice_company_id")
+    private Long einvoiceCompanyId;
+
+    /** CUFE (factura) o CUDE (POS). */
+    @Column(name = "einvoice_key", length = 120)
+    private String einvoiceKey;
+
+    @Column(name = "einvoice_qr", columnDefinition = "TEXT")
+    private String einvoiceQr;
+
+    @Column(name = "einvoice_pdf_url", length = 500)
+    private String einvoicePdfUrl;
+
+    @Column(name = "einvoice_message", length = 1000)
+    private String einvoiceMessage;
+
+    @Column(name = "einvoice_sent_at")
+    private LocalDateTime einvoiceSentAt;
 }
