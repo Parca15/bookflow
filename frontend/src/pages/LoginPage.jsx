@@ -44,10 +44,10 @@ export default function LoginPage() {
         <div className="absolute bottom-0 left-0 w-[28rem] h-[28rem] rounded-full bg-[#B8863A]/15 blur-3xl pointer-events-none" />
         <div className="relative flex items-center gap-3">
           <LogoMark size={44} />
-          <span className="text-2xl font-bold tracking-tight">BookFlow</span>
+          <span className="font-display text-3xl font-semibold tracking-tight">Book<span className="font-light text-[#EFA27E]">flow</span></span>
         </div>
         <div className="relative max-w-md page-enter">
-          <p className="text-4xl font-bold leading-tight tracking-tight">
+          <p className="font-display text-5xl font-light leading-[1.05] tracking-tight">
             Tu salón, en orden y fluyendo.
           </p>
           <ul className="mt-8 space-y-4">

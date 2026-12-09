@@ -31,10 +31,10 @@ const mint = {
   500: '#10B98A', 600: '#059670', 700: '#04785C', 800: '#065F4A', 900: '#064E3E', 950: '#022C24',
 }
 
-// Grises cálidos que acompañan al carbón. gray y stone comparten la misma escala.
+// Grises neutros (sin tono beige). gray y stone comparten la misma escala.
 const ink = {
-  50: '#FAF8F5', 100: '#F3F0EB', 200: '#E6E1DA', 300: '#D0C9BF', 400: '#A39B90',
-  500: '#7A7268', 600: '#5D564E', 700: '#46403A', 800: '#2E2A26', 900: '#221F1C', 950: '#171513',
+  50: '#FAFAFA', 100: '#F4F4F4', 200: '#E6E6E6', 300: '#D4D4D4', 400: '#A3A3A3',
+  500: '#737373', 600: '#525252', 700: '#404040', 800: '#2A2A2A', 900: '#1C1C1C', 950: '#111111',
 }
 
 // Solo las paletas que usa la app, para no inflar el CSS con variables sin uso
@@ -98,6 +98,8 @@ export default {
       colors: themedColors,
       fontFamily: {
         sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        // Títulos con serif editorial (Fraunces, servida desde /fonts)
+        display: ['Fraunces', 'Iowan Old Style', 'Georgia', 'serif'],
       },
       letterSpacing: {
         tight: '-0.02em',

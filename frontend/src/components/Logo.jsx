@@ -25,8 +25,8 @@ export default function Logo({ size = 40, subtitle, className = '' }) {
     <div className={`flex items-center gap-3 ${className}`}>
       <LogoMark size={size} className="drop-shadow-[0_4px_12px_rgba(28,25,23,0.25)]" />
       <div className="min-w-0">
-        <p className="text-xl font-bold tracking-tight leading-none" style={{ color: 'var(--apple-text)' }}>
-          Book<span className="text-brand-500">Flow</span>
+        <p className="font-display text-2xl font-semibold tracking-tight leading-none" style={{ color: 'var(--apple-text)' }}>
+          Book<span className="font-light text-brand-500">flow</span>
         </p>
         {subtitle && (
           <p className="text-xs mt-1 truncate" style={{ color: 'var(--apple-secondary)' }}>{subtitle}</p>

@@ -1,0 +1,41 @@
+import { describe, it, expect } from 'vitest'
+import { buildLanes, dayRange, pendingBalance, toMinutes, upcomingCount } from '../teamTimeline'
+
+describe('teamTimeline helpers', () => {
+  it('converts times to minutes', () => {
+    expect(toMinutes('09:30:00')).toBe(570)
+    expect(toMinutes(null)).toBeNull()
+  })
+
+  it('uses 8 to 19 by default and widens for early or late appointments', () => {
+    expect(dayRange([])).toEqual({ start: 480, end: 1140 })
+    expect(dayRange([{ startTime: '07:15', endTime: '20:10' }])).toEqual({ start: 420, end: 1260 })
+  })
+
+  it('groups by employee, keeps idle employees and an unassigned lane', () => {
+    const lanes = buildLanes(
+      [{ id: 1, employeeId: 2, startTime: '11:00' }, { id: 2, employeeId: 2, startTime: '09:00' }, { id: 3, startTime: '10:00' }],
+      [{ id: 2, name: 'Ana', status: 'ACTIVE' }, { id: 5, name: 'Bea', status: 'ACTIVE' }, { id: 6, name: 'Inactivo', status: 'INACTIVE' }],
+    )
+    expect(lanes.map((l) => l.name)).toEqual(['Ana', 'Sin asignar', 'Bea'])
+    expect(lanes[0].items.map((a) => a.id)).toEqual([2, 1])
+  })
+
+  it('sums the balance of non-cancelled appointments', () => {
+    expect(pendingBalance([
+      { status: 'SCHEDULED', balance: 30000 },
+      { status: 'COMPLETED', balance: 5000 },
+      { status: 'CANCELLED', balance: 99999 },
+      { status: 'SCHEDULED', balance: -10 },
+    ])).toBe(35000)
+  })
+
+  it('counts scheduled appointments that have not started yet', () => {
+    const now = new Date(2026, 0, 1, 12, 0)
+    expect(upcomingCount([
+      { status: 'SCHEDULED', startTime: '11:00' },
+      { status: 'SCHEDULED', startTime: '15:00' },
+      { status: 'COMPLETED', startTime: '16:00' },
+    ], now)).toBe(1)
+  })
+})

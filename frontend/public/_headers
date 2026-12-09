@@ -2,3 +2,7 @@
 # cambian. El navegador los guarda un año y no vuelve a preguntar por ellos.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Fuentes propias: cambian muy rara vez
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable

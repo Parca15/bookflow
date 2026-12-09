@@ -1,3 +1,13 @@
+/* Fraunces (títulos). Fuente variable, solo caracteres latinos, servida desde la app */
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('/fonts/fraunces-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,13 +15,13 @@
 /* ============ VARIABLES — IDENTIDAD BOOKFLOW (claro / oscuro) ============ */
 @layer base {
   :root, .force-light {
-    --apple-bg: #FAF7F2;
+    --apple-bg: #FFFFFF;
     --apple-card: #FFFFFF;
-    --apple-surface: #F1EDE6;
+    --apple-surface: #F5F5F4;
     --apple-text: #1C1917;
     --apple-secondary: #6B635A;
-    --apple-border: #E7E1D8;
-    --apple-hover: #F3EFE8;
+    --apple-border: #E7E5E4;
+    --apple-hover: #F5F5F4;
     --apple-brand: rgb(var(--c-brand-500));
     --apple-brand-light: rgb(var(--c-brand-400));
     --apple-brand-bg: rgb(var(--c-brand-500) / 0.08);
@@ -79,6 +89,12 @@
     font-weight: 700;
     color: var(--apple-text);
   }
+  /* Títulos de página y de sección en serif editorial */
+  h1, h2 {
+    font-family: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+    font-weight: 500;
+  }
+  h1.font-bold, h2.font-bold { font-weight: 600 !important; }
 
   /* Tamaños base moderados: los títulos de tarjetas (h3 sin clase de tamaño) se veían
      enormes. Las páginas que quieren otro tamaño lo indican con su clase. */
@@ -180,12 +196,13 @@
 
 /* ============ BENTO CARD ============ */
 @layer components {
+  /* Tarjetas planas: borde fino, sin sombra ni efecto de flotar */
   .bento-card {
     background: var(--apple-card);
     border: 1px solid var(--apple-border);
-    border-radius: 1.5rem;
-    padding: 1.75rem;
-    box-shadow: var(--apple-shadow);
+    border-radius: 0.875rem;
+    padding: 1.5rem;
+    box-shadow: none;
     transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
                 box-shadow 0.3s cubic-bezier(0.25, 0.1, 0.25, 1),
                 border-color 0.2s ease;
@@ -193,9 +210,9 @@
   }
 
   .bento-card:hover {
-    box-shadow: var(--apple-shadow-md);
-    border-color: rgb(var(--c-brand-500) / 0.3);
+    border-color: rgb(var(--c-stone-300));
   }
+  .bento-card.hover\:-translate-y-0\.5:hover { transform: none; }
 
   .bento-card-sm { @apply bento-card; }
   .bento-card-lg { @apply bento-card col-span-2 row-span-2; }
@@ -204,13 +221,13 @@
 
   /* BUTTONS */
   .btn-primary {
-    background: linear-gradient(135deg, #3A3531, #1C1917);
+    background: #1C1917;
     color: white;
-    border-radius: 1rem;
+    border-radius: 0.625rem;
     padding: 0.75rem 1.75rem;
     font-weight: 600;
     font-size: 1rem;
-    box-shadow: 0 2px 8px rgba(28, 25, 23, 0.25);
+    box-shadow: none;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -221,7 +238,7 @@
   }
 
   .btn-primary:hover {
-    box-shadow: 0 4px 16px rgba(28, 25, 23, 0.32);
+    background: #3A3531;
   }
 
   .btn-primary:active {
@@ -235,9 +252,9 @@
   }
 
   .btn-secondary {
-    background: var(--apple-hover);
+    background: transparent;
     color: var(--apple-text);
-    border-radius: 1rem;
+    border-radius: 0.625rem;
     padding: 0.75rem 1.75rem;
     font-weight: 500;
     font-size: 1rem;
@@ -263,7 +280,7 @@
     width: 100%;
     background: var(--apple-card);
     border: 1px solid var(--apple-border);
-    border-radius: 1rem;
+    border-radius: 0.625rem;
     padding: 0.75rem 1rem;
     color: var(--apple-text);
     font-size: 1rem;
@@ -452,8 +469,19 @@
 
 /* Botón principal: carbón en modo claro, terracota en modo oscuro (el carbón no
    resaltaría sobre el fondo oscuro) */
-.dark .btn-primary {
-  background: linear-gradient(135deg, #D9622F, #B24C22);
-  box-shadow: 0 2px 10px rgb(201 90 43 / 0.3);
+.dark .btn-primary { background: #C95A2B; box-shadow: none; }
+.dark .btn-primary:hover { background: #B24C22; }
+
+/* Menú lateral siempre en carbón (en claro y en oscuro) */
+.sidebar-ink {
+  background: #161412 !important;
+  border-color: #161412 !important;
+  color: #F5EFE6;
+  --apple-text: #F5EFE6;
+  --apple-secondary: #A8A096;
+  --apple-hover: #24201C;
+  --apple-border: #2B2724;
+  --c-brand-700: 239 162 126;
+  --c-amber-700: 252 211 77;
+  --c-emerald-700: 110 231 183;
 }
-.dark .btn-primary:hover { box-shadow: 0 4px 18px rgb(201 90 43 / 0.4); }

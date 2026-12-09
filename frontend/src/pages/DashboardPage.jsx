@@ -1,15 +1,17 @@
-import { useAuth } from '../context/AuthContext'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { reportService } from '../services/reportService'
-import LoadingSpinner from '../components/LoadingSpinner'
-import TodayAgenda from './TodayAgenda'
-import DayMoneyCard from './DayMoneyCard'
-import { BentoStatCard } from '../components/BentoCard'
-import { fmt } from './dashboardHelpers'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { Link } from 'react-router-dom'
-import { CalendarPlus, Wallet, UserPlus, DollarSign, Calendar, ArrowRight } from 'lucide-react'
+import { Plus, ArrowRight } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
+import { reportService } from '../services/reportService'
+import { appointmentService } from '../services/appointmentService'
+import { employeeService } from '../services/employeeService'
+import LoadingSpinner from '../components/LoadingSpinner'
+import { fmt, toLocalISODate } from '../utils/format'
+import TeamTimeline from './TeamTimeline'
+import DayLedger from './DayLedger'
+import { pendingBalance, upcomingCount } from './teamTimeline'
 
 function greeting(date = new Date()) {
   const h = date.getHours()
@@ -18,130 +20,119 @@ function greeting(date = new Date()) {
   return 'Buenas noches'
 }
 
-const QUICK_ACTIONS = [
-  { to: '/calendar', icon: CalendarPlus, label: 'Agendar cita' },
-  { to: '/clients', icon: UserPlus, label: 'Clientes' },
-]
+function Kpi({ label, children, hint }) {
+  return (
+    <div className="py-4 sm:py-5 sm:px-6 first:sm:pl-0 border-b sm:border-b-0 sm:border-l first:sm:border-l-0 border-apple-border">
+      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-apple-secondary">{label}</p>
+      <div className="font-display text-3xl sm:text-4xl tracking-tight mt-1 tabular-nums">{children}</div>
+      {hint && <p className="text-xs text-apple-secondary mt-1">{hint}</p>}
+    </div>
+  )
+}
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  const companyId = user?.companyId
+  const today = toLocalISODate()
 
-  const { data: res, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['dashboard', user?.companyId],
-    queryFn: () => reportService.getDashboard(user.companyId),
-    enabled: !!user?.companyId,
+  const dashboard = useQuery({
+    queryKey: ['dashboard', companyId],
+    queryFn: () => reportService.getDashboard(companyId),
+    enabled: !!companyId,
     staleTime: 0,
     refetchInterval: 30_000,
     refetchOnWindowFocus: true,
   })
+  // Citas de hoy con empleado y saldo (para la agenda del equipo y lo que falta cobrar)
+  const appointments = useQuery({
+    queryKey: ['appointments', companyId, today, today],
+    queryFn: () => appointmentService.getRange(companyId, today, today),
+    enabled: !!companyId,
+    refetchInterval: 30_000,
+  })
+  const employees = useQuery({
+    queryKey: ['employees', companyId],
+    queryFn: () => employeeService.getAll(companyId),
+    enabled: !!companyId,
+    staleTime: 5 * 60_000,
+  })
 
-  const d = res?.data
+  const d = dashboard.data?.data
 
-  if (isLoading) return <LoadingSpinner />
+  if (dashboard.isLoading) return <LoadingSpinner />
 
-  if (isError || !d) {
+  if (dashboard.isError || !d) {
+    const error = dashboard.error
     return (
       <div className="text-center py-12">
         <p className="text-apple-secondary mb-4">
           Error al cargar el dashboard: {error?.response?.data?.message || error?.message || 'desconocido'}
         </p>
-        <button onClick={() => refetch()} className="btn-primary">
-          Reintentar
-        </button>
+        <button onClick={() => dashboard.refetch()} className="btn-primary">Reintentar</button>
       </div>
     )
   }
 
-  const dailyReport = {
-    totalPayments: d.todayPayments,
-    totalAppointments: d.todayAppointments,
-    netResult: d.todayNetResult,
-    cashPayments: d.cashPayments,
-    cardPayments: d.cardPayments,
-    transferPayments: d.transferPayments,
-    otherPayments: d.otherPayments,
-    cashExpenses: d.cashExpenses,
-    cardExpenses: d.cardExpenses,
-    transferExpenses: d.transferExpenses,
-    otherExpenses: d.otherExpenses,
-    totalExpenses: d.totalExpenses,
-  }
+  const todayList = Array.isArray(appointments.data?.data) ? appointments.data.data : null
+  const employeeList = Array.isArray(employees.data?.data) ? employees.data.data : []
+  const clientNames = {}
+  ;(d.todayAppointmentsList || []).forEach((a) => { clientNames[a.id] = a.clientName })
 
-  const cashOpen = d.cashRegister?.status === 'OPEN'
-
-  const clientMap = {}
-  d.todayAppointmentsList?.forEach((a) => { clientMap[a.id] = a.clientName })
-
-  const todayAppointments = (d.todayAppointmentsList || []).map((a) => ({
-    id: a.id,
-    clientId: a.clientId,
-    startTime: a.startTime,
-    endTime: a.endTime,
-    status: a.status,
-    totalPrice: a.totalPrice,
+  // Si la consulta de citas falla, se usa la lista resumida del dashboard (sin empleado)
+  const agenda = todayList ?? (d.todayAppointmentsList || []).map((a) => ({
+    ...a,
     services: a.serviceNames?.map((name) => ({ name })),
   }))
+  const pending = todayList ? pendingBalance(todayList) : null
+  const upcoming = upcomingCount(agenda)
+  const cashOpen = d.cashRegister?.status === 'OPEN'
+  const now = new Date()
 
   return (
     <div>
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 pb-5 border-b-2 border-[var(--apple-text)]">
         <div>
-          <p className="text-sm font-medium text-brand-600 first-letter:uppercase">
-            {format(new Date(), "EEEE d 'de' MMMM, yyyy", { locale: es })}
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight mt-1">
-            {greeting()}{user?.fullName ? `, ${user.fullName.split(' ')[0]}` : ''}
+          <h1 className="font-display !text-5xl sm:!text-6xl font-light tracking-tight leading-none">
+            <span className="first-letter:uppercase inline-block">{format(now, 'EEEE', { locale: es })}</span>{' '}
+            <span className="font-semibold">{format(now, 'd')}</span>
           </h1>
+          <p className="text-apple-secondary mt-2">
+            {format(now, "MMMM yyyy", { locale: es })} · {greeting(now)}{user?.fullName ? `, ${user.fullName.split(' ')[0]}` : ''}
+          </p>
         </div>
-        {/* Atajos a lo que más se hace en el día */}
-        <nav aria-label="Accesos rápidos" className="flex flex-wrap gap-2">
-          {QUICK_ACTIONS.map(({ to, icon: Icon, label }, i) => (
-            <Link
-              key={to}
-              to={to}
-              className={i === 0 ? 'btn-primary !py-2 !px-4 text-sm' : 'btn-secondary !py-2 !px-4 text-sm'}
-            >
-              <Icon className="w-4 h-4" />
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </div>
-
-      {/* Lo esencial del día: cuánto entró, cuántas citas hay y cómo está la caja */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
-        <BentoStatCard icon={DollarSign} label="Ingresos hoy" value={fmt(dailyReport.totalPayments)} color="green" />
-        <BentoStatCard icon={Calendar} label="Citas hoy" value={dailyReport.totalAppointments || 0} color="brand" />
-        <Link to="/cash" className="col-span-2 md:col-span-1 bento-card group hover:-translate-y-0.5 flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-apple-secondary">Caja</p>
-            <p className={`text-2xl font-bold tracking-tight ${cashOpen ? 'text-emerald-600' : 'text-amber-600'}`}>
-              {cashOpen ? 'Abierta' : 'Cerrada'}
-            </p>
-            <p className="text-xs text-apple-secondary mt-1">
-              {cashOpen ? `Neto en caja ${fmt(d.cashRegister.netResult)}` : 'Toca para abrirla'}
-            </p>
-          </div>
-          <span className={`w-12 h-12 rounded-xl flex items-center justify-center ${cashOpen ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
-            <Wallet className="w-6 h-6" />
-          </span>
+        <Link to="/calendar" className="btn-primary self-start sm:self-auto">
+          <Plus className="w-4 h-4" />Agendar cita
         </Link>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2">
-          <TodayAgenda todayAppointments={todayAppointments} clientMap={clientMap} />
-        </div>
-        <DayMoneyCard day={dailyReport} />
-      </div>
+      <section aria-label="Resumen del día" className="grid grid-cols-2 sm:grid-cols-4 border-b border-apple-border">
+        <Kpi label="Ingresos de hoy">{fmt(d.todayPayments)}</Kpi>
+        <Kpi label="Citas" hint={upcoming ? `${upcoming} por venir` : undefined}>{d.todayAppointments || 0}</Kpi>
+        <Kpi label="Por cobrar">{pending == null ? '—' : fmt(pending)}</Kpi>
+        <Link to="/cash" className="block hover:opacity-80">
+          <Kpi label="Caja" hint={cashOpen ? `Neto ${fmt(d.cashRegister.netResult)}` : 'Toca para abrirla'}>
+            <span className={cashOpen ? 'text-emerald-600' : 'text-amber-600'}>{cashOpen ? 'Abierta' : 'Cerrada'}</span>
+          </Kpi>
+        </Link>
+      </section>
 
-      <Link
-        to="/reports"
-        className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline"
-      >
-        Resumen del mes, servicios más vendidos y más en Reportes
-        <ArrowRight className="w-4 h-4" />
-      </Link>
+      <div className="mt-8 space-y-10">
+        <section>
+          <div className="flex items-baseline justify-between mb-3">
+            <h2 className="font-display text-2xl">Agenda del equipo</h2>
+            <Link to="/calendar" className="text-sm text-brand-600 hover:underline">Ver calendario</Link>
+          </div>
+          <TeamTimeline appointments={agenda} employees={employeeList} clientNames={clientNames} />
+        </section>
+
+        <section className="max-w-xl">
+          <h2 className="font-display text-2xl mb-3">Cuentas del día</h2>
+          <DayLedger day={d} pending={pending} />
+          <Link to="/reports" className="mt-6 inline-flex items-center gap-1.5 text-sm text-brand-600 hover:underline">
+            Resumen del mes en Reportes <ArrowRight className="w-4 h-4" />
+          </Link>
+        </section>
+      </div>
     </div>
   )
 }
