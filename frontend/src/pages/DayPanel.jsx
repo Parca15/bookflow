@@ -4,9 +4,23 @@ import { CalendarDays, Plus, Clock, CheckCircle, XCircle, DollarSign, CreditCard
 import { fmt, statusColors, statusLabels } from './calendarHelpers'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import useConfirm from '../hooks/useConfirm'
 
 export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onOpenCreateForm, onStatusChange, onOpenPaymentModal, onOpenInvoiceModal, onOpenCouponModal, cashOpen, paidAppointments, appointmentService }) {
   const navigate = useNavigate()
+  const [confirm, confirmDialog] = useConfirm()
+
+  // Cancelar una cita no se puede deshacer desde aquí: pedimos confirmación
+  const handleCancelClick = async (apt) => {
+    const who = clientMap[apt.clientId] || `Cliente #${apt.clientId}`
+    const ok = await confirm({
+      title: 'Cancelar cita',
+      message: `¿Cancelar la cita de ${who} a las ${apt.startTime?.slice(0, 5)}?`,
+      confirmText: 'Sí, cancelar cita',
+      danger: true,
+    })
+    if (ok) onStatusChange(apt, appointmentService.cancel)
+  }
 
   const handlePaymentClick = (apt, payFull) => {
     if (!cashOpen) {
@@ -18,7 +32,8 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
   }
 
   return (
-    <div className="w-full lg:w-80 shrink-0">
+    <div id="day-panel" className="w-full lg:w-80 shrink-0 scroll-mt-20">
+      {confirmDialog}
       <div className="bg-[var(--apple-card)] rounded-2xl border border-apple-border p-4 sticky top-4">
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -70,6 +85,11 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                     <p className="text-sm font-medium mt-1">
                       {clientMap[apt.clientId] || `Cliente #${apt.clientId}`}
                     </p>
+                    {isFullyPaid && !isCancelled && (
+                      <span className="inline-flex items-center gap-1 mt-1 text-xs font-medium text-emerald-700 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                        <CheckCircle className="w-3 h-3" />Pagada
+                      </span>
+                    )}
                     {apt.services && apt.services.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-1">
                         {apt.services.map((s, i) => (
@@ -85,15 +105,15 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                       <div className="flex gap-1 mt-2">
                         <button
                           onClick={() => onStatusChange(apt, appointmentService.complete)}
-                          className="flex-1 flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/20 text-emerald-600 hover:bg-emerald-500/30 transition-colors"
+                          className="flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-sm font-medium bg-emerald-500/20 text-emerald-600 hover:bg-emerald-500/30 transition-colors"
                         >
-                          <CheckCircle className="w-3 h-3" />Completar
+                          <CheckCircle className="w-4 h-4" />Completar
                         </button>
                         <button
-                          onClick={() => onStatusChange(apt, appointmentService.cancel)}
-                          className="flex-1 flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-xs font-medium bg-red-500/20 text-red-600 hover:bg-red-500/30 transition-colors"
+                          onClick={() => handleCancelClick(apt)}
+                          className="flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-sm font-medium bg-red-500/20 text-red-600 hover:bg-red-500/30 transition-colors"
                         >
-                          <XCircle className="w-3 h-3" />Cancelar
+                          <XCircle className="w-4 h-4" />Cancelar
                         </button>
                       </div>
                     )}
@@ -101,10 +121,10 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                     {apt.status === 'COMPLETED' && (
                       <div className="flex gap-1 mt-2">
                         <button
-                          onClick={() => onStatusChange(apt, appointmentService.cancel)}
-                          className="flex-1 flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-xs font-medium bg-red-500/20 text-red-600 hover:bg-red-500/30 transition-colors"
+                          onClick={() => handleCancelClick(apt)}
+                          className="flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-sm font-medium bg-red-500/20 text-red-600 hover:bg-red-500/30 transition-colors"
                         >
-                          <XCircle className="w-3 h-3" />Cancelar
+                          <XCircle className="w-4 h-4" />Cancelar
                         </button>
                       </div>
                     )}
@@ -114,34 +134,34 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                         <div className="flex gap-1 mt-2">
                           <button
                             onClick={() => handlePaymentClick(apt, true)}
-                            className={`flex-1 flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                            className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-sm font-medium transition-colors ${
                               !cashOpen
                                 ? 'bg-gray-200 text-gray-500 hover:bg-gray-300'
                                 : 'bg-emerald-500/20 text-emerald-600 hover:bg-emerald-500/30'
                             }`}
                           >
-                            <DollarSign className="w-3 h-3" />Pagar
+                            <DollarSign className="w-4 h-4" />Pagar
                           </button>
                           <button
                             onClick={() => handlePaymentClick(apt, false)}
-                            className={`flex-1 flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                            className={`flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-sm font-medium transition-colors ${
                               !cashOpen
                                 ? 'bg-gray-200 text-gray-500 hover:bg-gray-300'
                                 : 'bg-blue-500/20 text-blue-600 hover:bg-blue-500/30'
                             }`}
                           >
-                            <CreditCard className="w-3 h-3" />Abonar
+                            <CreditCard className="w-4 h-4" />Abonar
                           </button>
                         </div>
                         <button
                           onClick={() => onOpenCouponModal(apt)}
-                          className={`w-full flex items-center justify-center gap-1 px-1.5 py-1.5 mt-1 rounded-lg text-xs font-medium transition-colors ${
+                          className={`w-full flex items-center justify-center gap-1 px-2 py-2 mt-1 rounded-lg text-sm font-medium transition-colors ${
                             apt.promotionId
                               ? 'bg-brand-500/20 text-brand-600 hover:bg-brand-500/30'
                               : 'bg-stone-200 text-apple-secondary hover:bg-stone-300'
                           }`}
                         >
-                          <Ticket className="w-3 h-3" />
+                          <Ticket className="w-4 h-4" />
                           {apt.promotionId ? `Cupón: ${apt.couponCode}` : 'Cupón'}
                         </button>
                       </>
@@ -150,9 +170,9 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                     {!isCancelled && (
                       <button
                         onClick={() => onOpenInvoiceModal(apt)}
-                        className="w-full flex items-center justify-center gap-1 px-1.5 py-1.5 mt-1 rounded-lg text-xs font-medium bg-apple-hover text-apple-secondary hover:bg-stone-200 transition-colors"
+                        className="w-full flex items-center justify-center gap-1 px-2 py-2 mt-1 rounded-lg text-sm font-medium bg-apple-hover text-apple-secondary hover:bg-stone-200 transition-colors"
                       >
-                        <FileText className="w-3 h-3" />Factura
+                        <FileText className="w-4 h-4" />Factura
                       </button>
                     )}
                   </div>

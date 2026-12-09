@@ -15,9 +15,11 @@ import {
   validatePromotionForm,
   buildPromotionPayload,
 } from './promotionHelpers'
+import useConfirm from '../hooks/useConfirm'
 
 export default function PromotionsPage() {
   const { user } = useAuth()
+  const [confirm, confirmDialog] = useConfirm()
   const [promotions, setPromotions] = useState([])
   const [catalog, setCatalog] = useState([])
   const [loading, setLoading] = useState(true)
@@ -97,7 +99,7 @@ export default function PromotionsPage() {
   }
 
   const handleDeactivate = async (promo) => {
-    if (!confirm(`¿Desactivar "${promo.name}"?`)) return
+    if (!(await confirm({ title: 'Desactivar promoción', message: `¿Desactivar "${promo.name}"?`, confirmText: 'Desactivar' }))) return
     try {
       await promotionService.deactivate(user.companyId, promo.id)
       toast.success('Promoción desactivada')
@@ -134,6 +136,7 @@ export default function PromotionsPage() {
 
   return (
     <div>
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
         <div>
           <h1 className="text-3xl font-bold">Promociones</h1>

@@ -13,6 +13,7 @@ import {
   CheckCircle,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import useConfirm from '../hooks/useConfirm'
 
 const MODULE_LABELS = {
   DASHBOARD: 'Dashboard',
@@ -54,6 +55,7 @@ const EMPTY_FORM = { name: '', displayName: '', level: 50, permissions: [] }
 
 export default function RolesPage() {
   const { user } = useAuth()
+  const [confirm, confirmDialog] = useConfirm()
   const [roles, setRoles] = useState([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -141,7 +143,7 @@ export default function RolesPage() {
   const handleDelete = async (role) => {
     if (role.isSystem) return toast.error('No se pueden eliminar roles del sistema')
     if (role.userCount > 0) return toast.error('No se puede eliminar un rol con usuarios asignados')
-    if (!confirm(`¿Eliminar el rol "${role.displayName || role.name}"?`)) return
+    if (!(await confirm({ title: 'Eliminar rol', message: `¿Eliminar el rol "${role.displayName || role.name}"?`, confirmText: 'Eliminar', danger: true }))) return
 
     try {
       await roleService.delete(role.id)
@@ -162,6 +164,7 @@ export default function RolesPage() {
 
   return (
     <div>
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Roles y permisos</h1>

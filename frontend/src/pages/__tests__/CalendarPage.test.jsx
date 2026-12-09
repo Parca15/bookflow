@@ -159,7 +159,7 @@ describe('CalendarPage', () => {
     paymentService.getByAppointment.mockResolvedValue({
       data: [{ id: 1, amount: 100000, paymentMethod: 'CARD', paymentDate: `${today}T10:30:00` }],
     })
-    await user.selectOptions(screen.getByLabelText('Método'), 'CARD')
+    await user.click(screen.getByRole('radio', { name: 'Tarjeta' }))
     await user.click(screen.getByRole('button', { name: /Pagar completo/ }))
 
     await waitFor(() => expect(paymentService.create).toHaveBeenCalledWith(3, 42, {

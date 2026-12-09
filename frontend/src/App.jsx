@@ -8,23 +8,24 @@ import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
 import LoadingSpinner from './components/LoadingSpinner'
 import PrivateRoute from './components/PrivateRoute'
+import { pageLoaders } from './pageLoaders'
 
-const LoginPage = lazy(() => import('./pages/LoginPage'))
-const DashboardPage = lazy(() => import('./pages/DashboardPage'))
-const AppointmentsPage = lazy(() => import('./pages/AppointmentsPage'))
-const CalendarPage = lazy(() => import('./pages/CalendarPage'))
-const CashRegisterPage = lazy(() => import('./pages/CashRegisterPage'))
-const ClientsPage = lazy(() => import('./pages/ClientsPage'))
-const ReportsPage = lazy(() => import('./pages/ReportsPage'))
-const PaymentsPage = lazy(() => import('./pages/PaymentsPage'))
-const ExpensesPage = lazy(() => import('./pages/ExpensesPage'))
-const CatalogPage = lazy(() => import('./pages/CatalogPage'))
-const EmployeesPage = lazy(() => import('./pages/EmployeesPage'))
-const PromotionsPage = lazy(() => import('./pages/PromotionsPage'))
-const CompaniesPage = lazy(() => import('./pages/CompaniesPage'))
-const UsersPage = lazy(() => import('./pages/UsersPage'))
-const RolesPage = lazy(() => import('./pages/RolesPage'))
-const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
+const LoginPage = lazy(pageLoaders['/login'])
+const DashboardPage = lazy(pageLoaders['/'])
+const AppointmentsPage = lazy(pageLoaders['/appointments'])
+const CalendarPage = lazy(pageLoaders['/calendar'])
+const CashRegisterPage = lazy(pageLoaders['/cash'])
+const ClientsPage = lazy(pageLoaders['/clients'])
+const ReportsPage = lazy(pageLoaders['/reports'])
+const PaymentsPage = lazy(pageLoaders['/payments'])
+const ExpensesPage = lazy(pageLoaders['/expenses'])
+const CatalogPage = lazy(pageLoaders['/catalog'])
+const EmployeesPage = lazy(pageLoaders['/employees'])
+const PromotionsPage = lazy(pageLoaders['/promotions'])
+const CompaniesPage = lazy(pageLoaders['/companies'])
+const UsersPage = lazy(pageLoaders['/users'])
+const RolesPage = lazy(pageLoaders['/roles'])
+const NotFoundPage = lazy(pageLoaders['*'])
 
 function PageTransition({ children }) {
   return (

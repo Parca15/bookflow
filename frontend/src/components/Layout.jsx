@@ -1,9 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, Suspense } from 'react'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { cashService } from '../services/cashService'
 import toast from 'react-hot-toast'
+import LoadingSpinner from './LoadingSpinner'
+import { prefetchPage } from '../pageLoaders'
 import {
   LayoutDashboard,
   CalendarDays,
@@ -50,13 +52,14 @@ export default function Layout() {
   const location = useLocation()
   const queryClient = useQueryClient()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [cashOpen, setCashOpen] = useState(null)
+  // undefined = aún no sabemos; null = no hay caja abierta
+  const [cashOpen, setCashOpen] = useState(undefined)
 
   useEffect(() => {
     if (!user?.companyId) return
     cashService.getOpen(user.companyId)
-      .then((r) => setCashOpen(r.data))
-      .catch(() => setCashOpen(null))
+      .then((r) => setCashOpen(r.data ?? null))
+      .catch(() => setCashOpen(undefined))
   }, [user?.companyId, location.pathname])
 
   const handleNavClick = (to) => {
@@ -69,6 +72,30 @@ export default function Layout() {
     if (!user?.permissions || user.permissions.length === 0) return true
     return hasPermission(item.module)
   })
+
+  // Cerrar el menú en celular con la tecla Escape
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const onKey = (e) => { if (e.key === 'Escape') setSidebarOpen(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [sidebarOpen])
+
+  // Cuando el navegador esté libre, adelantar la descarga de las pantallas más usadas
+  useEffect(() => {
+    const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500))
+    const cancel = window.cancelIdleCallback || clearTimeout
+    const id = idle(() => navItems.slice(0, 4).forEach(({ to }) => prefetchPage(to)))
+    return () => cancel(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const currentItem = allNavItems.find((item) =>
+    item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to)
+  )
+  const isCashOpen = cashOpen?.status === 'OPEN'
+  const canSeeCash = !user?.permissions?.length || hasPermission('CASH_REGISTER')
+  const showCashStatus = !!user?.companyId && canSeeCash && cashOpen !== undefined
 
   useEffect(() => {
     setSidebarOpen(false)
@@ -114,6 +141,7 @@ export default function Layout() {
           </div>
           <button
             onClick={() => setSidebarOpen(false)}
+            aria-label="Cerrar menú"
             className="lg:hidden p-2 rounded-lg hover:bg-apple-hover transition-colors"
             style={{ color: 'var(--apple-secondary)' }}
           >
@@ -128,6 +156,9 @@ export default function Layout() {
               to={to}
               end={to === '/'}
               onClick={() => handleNavClick(to)}
+              onMouseEnter={() => prefetchPage(to)}
+              onFocus={() => prefetchPage(to)}
+              onTouchStart={() => prefetchPage(to)}
                className={({ isActive }) =>
                   `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all duration-200 ${
                     isActive
@@ -144,6 +175,18 @@ export default function Layout() {
         </nav>
 
         <div className="p-4" style={{ borderTopColor: 'var(--apple-border)' }}>
+          {showCashStatus && (
+            <button
+              type="button"
+              onClick={() => navigate('/cash')}
+              className={`w-full mb-3 flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
+                isCashOpen ? 'bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20' : 'bg-amber-500/10 text-amber-700 hover:bg-amber-500/20'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${isCashOpen ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              {isCashOpen ? 'Caja abierta' : 'Caja cerrada · Abrir'}
+            </button>
+          )}
           <div className="flex items-center gap-3 mb-3">
             <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-500 to-brand-400 flex items-center justify-center">
               <span className="text-xs font-semibold text-white">
@@ -173,21 +216,39 @@ export default function Layout() {
         <div className="lg:hidden sticky top-0 z-30 toolbar px-4 py-3 flex items-center gap-3">
           <button
             onClick={() => setSidebarOpen(true)}
+            aria-label="Abrir menú"
+            aria-expanded={sidebarOpen}
             className="p-2 rounded-lg hover:bg-apple-hover transition-colors"
             style={{ color: 'var(--apple-text)' }}
           >
             <Menu className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-brand-400 flex items-center justify-center">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="w-8 h-8 shrink-0 rounded-lg bg-gradient-to-br from-brand-500 to-brand-400 flex items-center justify-center">
               <Scissors className="w-4 h-4 text-white" />
             </div>
-            <span className="font-bold text-sm">BookFlow</span>
+            <span className="font-bold text-sm truncate">{currentItem?.label || 'BookFlow'}</span>
           </div>
+          {showCashStatus && (
+            <button
+              type="button"
+              onClick={() => navigate('/cash')}
+              className="shrink-0 flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full"
+              style={{ color: 'var(--apple-secondary)', background: 'var(--apple-hover)' }}
+              aria-label={isCashOpen ? 'Caja abierta' : 'Caja cerrada'}
+            >
+              <span className={`w-2 h-2 rounded-full ${isCashOpen ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+              Caja
+            </button>
+          )}
         </div>
 
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
-          <Outlet />
+          {/* Suspense propio: al abrir una página que aún no se ha descargado, el menú
+              se queda en su lugar y solo el contenido muestra el indicador de carga */}
+          <Suspense fallback={<LoadingSpinner />}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>

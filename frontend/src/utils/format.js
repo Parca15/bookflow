@@ -76,3 +76,19 @@ export function toLocalISODate(date = new Date()) {
   const d = String(date.getDate()).padStart(2, '0')
   return `${y}-${m}-${d}`
 }
+
+// Normaliza texto para búsquedas: sin mayúsculas ni tildes ("José" ≈ "jose")
+export function normalizeText(value) {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .trim()
+}
+
+// true si alguno de los campos contiene la búsqueda (ignora tildes y mayúsculas)
+export function matchesSearch(query, ...fields) {
+  const q = normalizeText(query)
+  if (!q) return true
+  return fields.some((f) => normalizeText(f).includes(q))
+}

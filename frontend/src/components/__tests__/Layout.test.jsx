@@ -85,3 +85,23 @@ describe('Layout', () => {
     expect(screen.getByText('Página de caja')).toBeInTheDocument()
   })
 })
+
+describe('Layout extras', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('shows the current page name in the mobile header and the cash status', async () => {
+    mockUser()
+    cashService.getOpen.mockResolvedValue({ data: null })
+    renderWithProviders(<Layout />, { route: '/calendar', path: '/calendar' })
+    expect(await screen.findByText('Caja cerrada · Abrir')).toBeInTheDocument()
+    expect(screen.getAllByText('Calendario').length).toBeGreaterThan(1)
+    expect(screen.getByRole('button', { name: 'Abrir menú' })).toBeInTheDocument()
+  })
+
+  it('shows an open cash register', async () => {
+    mockUser()
+    cashService.getOpen.mockResolvedValue({ data: { id: 1, status: 'OPEN' } })
+    renderWithProviders(<Layout />)
+    expect(await screen.findByText('Caja abierta', { selector: 'button' })).toBeInTheDocument()
+  })
+})

@@ -74,12 +74,22 @@ describe('PaymentModal', () => {
     renderModal({ onPayment })
 
     await user.type(screen.getByLabelText('Monto del abono'), '30000')
-    await user.selectOptions(screen.getByLabelText('Método'), 'TRANSFER')
+    await user.click(screen.getByRole('radio', { name: 'Transferencia' }))
     await user.type(screen.getByLabelText('Notas (opcional)'), 'Nequi')
     await user.click(screen.getByRole('button', { name: /Registrar abono/ }))
 
     expect(onPayment).toHaveBeenCalledTimes(1)
     expect(formState()).toEqual({ amount: '30.000', paymentMethod: 'TRANSFER', notes: 'Nequi' })
+  })
+
+  it('fills the whole balance with one tap and warns when the amount is too high', async () => {
+    const user = userEvent.setup()
+    renderModal()
+    await user.click(screen.getByRole('button', { name: /Usar saldo completo/ }))
+    expect(screen.getByLabelText('Monto del abono')).toHaveValue('100.000')
+
+    await user.type(screen.getByLabelText('Monto del abono'), '0')
+    expect(screen.getByText(/Supera el saldo pendiente/)).toBeInTheDocument()
   })
 
   it('labels the form for full payment', () => {
