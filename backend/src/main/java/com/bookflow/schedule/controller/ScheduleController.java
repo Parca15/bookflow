@@ -1,5 +1,6 @@
 package com.bookflow.schedule.controller;
 
+import com.bookflow.common.security.TenantGuard;
 import com.bookflow.schedule.dto.request.CreateScheduleRequest;
 import com.bookflow.schedule.dto.request.UpdateScheduleRequest;
 import com.bookflow.schedule.dto.response.ScheduleResponse;
@@ -18,6 +19,7 @@ import java.util.List;
 public class ScheduleController {
 
     private final ScheduleService scheduleService;
+    private final TenantGuard tenantGuard;
 
     @PostMapping("/employees/{employeeId}/schedules")
     @ResponseStatus(HttpStatus.CREATED)
@@ -26,6 +28,7 @@ public class ScheduleController {
         @PathVariable Long employeeId,
         @Valid @RequestBody CreateScheduleRequest request
     ) {
+        tenantGuard.requireEmployeeOfCurrentCompany(employeeId);
         return scheduleService.create(employeeId, request);
     }
 
@@ -43,6 +46,7 @@ public class ScheduleController {
     public List<ScheduleResponse> findAllByEmployee(
         @PathVariable Long employeeId
     ) {
+        tenantGuard.requireEmployeeOfCurrentCompany(employeeId);
         return scheduleService.findAllByEmployee(employeeId);
     }
 

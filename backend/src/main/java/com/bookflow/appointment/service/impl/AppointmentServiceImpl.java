@@ -385,13 +385,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
 
         BigDecimal subtotal =
-            appointment.getServices()
-                .stream()
-                .map(AppointmentItem::getPrice)
-                .reduce(
-                    BigDecimal.ZERO,
-                    BigDecimal::add
-                );
+            calculateSubtotal(appointment);
 
         if (
             promotion.getMinPurchase() != null
@@ -843,32 +837,9 @@ public class AppointmentServiceImpl implements AppointmentService {
     private ScheduleDay convertToScheduleDay(
         LocalDate appointmentDate
     ) {
-
-        return switch (
-            appointmentDate.getDayOfWeek()
-        ) {
-
-            case MONDAY ->
-                ScheduleDay.MONDAY;
-
-            case TUESDAY ->
-                ScheduleDay.TUESDAY;
-
-            case WEDNESDAY ->
-                ScheduleDay.WEDNESDAY;
-
-            case THURSDAY ->
-                ScheduleDay.THURSDAY;
-
-            case FRIDAY ->
-                ScheduleDay.FRIDAY;
-
-            case SATURDAY ->
-                ScheduleDay.SATURDAY;
-
-            case SUNDAY ->
-                ScheduleDay.SUNDAY;
-        };
+        return ScheduleDay.valueOf(
+            appointmentDate.getDayOfWeek().name()
+        );
     }
 
     private void validateAppointmentOverlap(
@@ -953,6 +924,18 @@ public class AppointmentServiceImpl implements AppointmentService {
         );
     }
 
+    private BigDecimal calculateSubtotal(
+        Appointment appointment
+    ) {
+        return appointment.getServices()
+            .stream()
+            .map(AppointmentItem::getPrice)
+            .reduce(
+                BigDecimal.ZERO,
+                BigDecimal::add
+            );
+    }
+
     private AppointmentResponse buildResponse(
         Appointment appointment
     ) {
@@ -963,13 +946,7 @@ public class AppointmentServiceImpl implements AppointmentService {
             );
 
         BigDecimal totalPrice =
-            appointment.getServices()
-                .stream()
-                .map(AppointmentItem::getPrice)
-                .reduce(
-                    BigDecimal.ZERO,
-                    BigDecimal::add
-                );
+            calculateSubtotal(appointment);
 
         int totalDuration =
             appointment.getServices()
