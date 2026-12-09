@@ -15,7 +15,7 @@ Hay además un bot opcional con IA (Claude) en `bookflow-bot-whatsapp-ia.json`, 
       └─────────────────────────────────────────────────┘◄──────────────────────────── cliente
 ```
 
-Todo corre en el mismo VM de Oracle Cloud (ver `docs/DEPLOY_ORACLE.md`). n8n habla con el backend por la red interna de Docker (`http://backend:8080`), así que la API de integración no se publica en internet.
+El backend corre en Render (ver `docs/DEPLOY_RENDER.md`) y n8n en una VM gratis de Google Cloud. Se hablan por HTTPS: el backend envía los eventos a la URL pública de n8n y n8n llama a la API de integración de Render con la `X-Api-Key` de cada negocio.
 
 ## Qué proveedor de WhatsApp usar
 
@@ -58,9 +58,9 @@ El cliente también puede escribir el número de la opción, "sí"/"no", o "menu
 
 | Variable | Ejemplo | Para qué |
 |---|---|---|
-| `AUTOMATION_WEBHOOK_URL` | `http://n8n:5678/webhook/bookflow-events` | A dónde se envían los eventos. Vacía = no se envía nada. |
+| `AUTOMATION_WEBHOOK_URL` | `https://n8n.tudominio.com/webhook/bookflow-events` | A dónde se envían los eventos. Vacía = no se envía nada. |
 | `AUTOMATION_WEBHOOK_SECRET` | `openssl rand -hex 24` | Valor de la cabecera `X-Bookflow-Token`. Sin él no se envían eventos. |
-| `AUTOMATION_TIMEZONE` | `America/Bogota` | Zona horaria del negocio (el VM corre en UTC). |
+| `AUTOMATION_TIMEZONE` | `America/Bogota` | Zona horaria del negocio (los servidores corren en UTC). |
 | `AUTOMATION_COUNTRY_CODE` | `57` | Se antepone a celulares de 10 dígitos guardados sin indicativo. |
 | `AUTOMATION_REMINDER_HOURS` | `24` | Horas de anticipación del recordatorio. |
 
@@ -115,23 +115,49 @@ El cliente también puede escribir el número de la opción, "sí"/"no", o "menu
    Las variables son: {{1}} cliente, {{2}} negocio, {{3}} fecha ("jueves, 10 de diciembre"), {{4}} hora ("4:00 p. m."), {{5}} servicios. La aprobación suele tardar minutos u horas. Si cambias nombres o idioma, ajústalos en el nodo **Preparar plantilla**.
 6. Configura el webhook después del paso 3 de n8n (necesitas la URL pública).
 
-### 2. Servidor (VM de Oracle)
+### 2. Servidor de n8n (VM gratis de Google Cloud)
 
-1. Crea un registro DNS tipo A `n8n.tudominio.com` hacia la IP pública del VM.
-2. Agrega a `deploy/oracle/.env` las variables de [`deploy/n8n/n8n.env.example`](../deploy/n8n/n8n.env.example).
-3. Desde `deploy/oracle/`:
+n8n tiene que estar siempre encendido para recibir los mensajes de Meta, así que corre en
+una VM **e2-micro** del plan *Always Free* de Google Cloud (1 GB de RAM, 30 GB de disco,
+1 GB de tráfico de salida al mes). El backend sigue en Render.
+
+1. Crea una cuenta en <https://cloud.google.com/free>. Pide tarjeta para crear la cuenta de
+   facturación; la e2-micro no se cobra mientras estés dentro de los límites gratis.
+2. **Compute Engine → VM instances → Create instance**:
+   - Región **us-east1**, **us-central1** o **us-west1** (solo esas son gratis).
+   - Tipo de máquina **e2-micro**.
+   - Disco de arranque: Ubuntu 24.04 LTS, **Standard persistent disk** de 30 GB como máximo
+     (el disco *balanced* que viene por defecto no es gratis).
+   - En **Firewall**, marca *Allow HTTP traffic* y *Allow HTTPS traffic*.
+3. En **VPC network → IP addresses**, reserva como estática la IP externa de la VM para que no
+   cambie al reiniciar. Mientras la VM esté encendida y usando la IP, no tiene costo extra.
+4. Crea un registro DNS tipo A `n8n.tudominio.com` hacia esa IP. Sin dominio propio,
+   sirve `n8n.<ip-con-guiones>.sslip.io`.
+5. Entra por SSH (botón **SSH** en la consola) y ejecuta:
    ```bash
-   docker compose -f docker-compose.yml -f ../n8n/docker-compose.n8n.yml up -d --build
+   git clone https://github.com/Parca15/bookflow.git
+   cd bookflow
+   bash deploy/n8n/setup-vm.sh      # instala Docker y crea 2 GB de swap
+   exit                             # vuelve a entrar para usar docker sin sudo
    ```
-   Esto agrega el contenedor `bookflow-n8n`, publica n8n con HTTPS en `N8N_DOMAIN` y le pasa al backend la URL interna del webhook. La migración `V23` corre sola al arrancar el backend.
-4. Abre `https://n8n.tudominio.com` y crea la cuenta de dueño de n8n.
+6. De nuevo por SSH:
+   ```bash
+   cd bookflow/deploy/n8n
+   cp .env.example .env && nano .env   # N8N_DOMAIN y N8N_ENCRYPTION_KEY
+   docker compose up -d
+   ```
+7. Abre `https://n8n.tudominio.com` y crea la cuenta de dueño de n8n.
+8. En **Render → bookflow-api → Environment**, define:
+   - `AUTOMATION_WEBHOOK_URL` = `https://n8n.tudominio.com/webhook/bookflow-events`
+   - `AUTOMATION_WEBHOOK_SECRET` = el valor que generaste (`openssl rand -hex 24`).
+   Guarda; Render reinicia el backend y la migración `V23` corre sola.
 
 ### 3. Bookflow: activar la integración del negocio
 
 Con el token JWT de un administrador del negocio (por ahora no hay pantalla; se hace por API o Swagger):
 
 ```bash
-API=https://api.tudominio.com/api/v1
+API=https://bookflow-api.onrender.com/api/v1
 # activar y guardar el Phone Number ID de WhatsApp
 curl -X PUT "$API/companies/1/integrations/n8n" -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"enabled": true, "whatsappPhoneNumberId": "1234567890"}'
@@ -147,7 +173,7 @@ curl -X POST "$API/companies/1/integrations/n8n/api-key" -H "Authorization: Bear
    - (Solo si usas el bot con IA) *Anthropic* llamada **Anthropic**: tu API key de <https://console.anthropic.com>.
 2. **Workflows > Import from file**: importa `bookflow-notificaciones.json` y `bookflow-bot-whatsapp.json` (bot por menús) de [`deploy/n8n/workflows/`](../deploy/n8n/workflows/). Si n8n lo pide, vuelve a elegir la credencial en cada nodo que la use.
 3. En **Bookflow - Bot de WhatsApp por menús**:
-   - Nodo **Extraer mensaje**: llena `TENANTS` con `'<Phone Number ID>': { apiKey: '<API key de Bookflow>' }` (una línea por negocio).
+   - Nodo **Extraer mensaje**: llena `TENANTS` con `'<Phone Number ID>': { apiKey: '<API key de Bookflow>' }` (una línea por negocio) y revisa que `BOOKFLOW_API` tenga la URL de tu backend en Render.
    - Nodo **¿Token correcto?**: cambia `CAMBIA_ESTE_TOKEN_DE_VERIFICACION` por una palabra secreta tuya.
 4. Publica (activa) los dos workflows. No actives el bot por menús y el de IA a la vez para el mismo número: Meta envía los mensajes a una sola URL.
 5. En Meta, **WhatsApp > Configuration > Webhook**: URL `https://n8n.tudominio.com/webhook/whatsapp`, token de verificación = la palabra del paso 3, y suscríbete al campo **messages**.
@@ -160,7 +186,7 @@ curl -X POST "$API/companies/1/integrations/n8n/api-key" -H "Authorization: Bear
 
 ## Costos aproximados
 
-- **n8n**: gratis (self-hosted en el mismo VM Always Free).
+- **n8n**: gratis (self-hosted en la e2-micro Always Free de Google Cloud).
 - **WhatsApp**: respuestas del bot gratis; plantillas de utilidad con la tarifa de Meta para Colombia, y gratis si el cliente escribió en las últimas 24 h.
 - **Bot por menús**: $0, no usa IA.
 - **Bot con IA (opcional)**: usa `claude-opus-5-5` y se paga por uso en Anthropic. Se puede cambiar el nodo **Claude** por otro modelo (por ejemplo `claude-haiku-5-5`, o DeepSeek/Qwen/OpenRouter, que n8n también trae).
@@ -169,6 +195,7 @@ curl -X POST "$API/companies/1/integrations/n8n/api-key" -H "Authorization: Bear
 
 - El bot por menús muestra hasta 10 servicios y 9 profesionales (límite de filas de las listas de WhatsApp) y agenda un servicio por cita.
 - En el bot con IA, la memoria (*Simple Memory*) vive en el proceso de n8n: si n8n se reinicia, olvida conversaciones a medias.
+- La API de integración (`/api/v1/integrations/n8n/**`) queda publicada en Render porque n8n vive en otro servidor. Solo responde con una `X-Api-Key` válida, que identifica a un único negocio.
 - El bot no valida la firma `X-Hub-Signature-256` de Meta. La URL es difícil de adivinar y solo responde a números configurados en `TENANTS`, pero si se quiere blindar se puede agregar esa verificación.
 - La cancelación desde el bot también dispara la plantilla `bookflow_cita_cancelada` (el cliente recibe la confirmación por los dos lados).
 - Aún no hay pantalla en el frontend para activar la integración y generar la key; se hace por API.

@@ -5,7 +5,10 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 5
-      minimum-idle: 2
+      # Sin conexiones fijas: el pool las suelta tras 60 s sin uso para que Neon
+      # pueda suspenderse (el ping de keep-alive no toca la base).
+      minimum-idle: 0
+      idle-timeout: 60000
   jpa:
     hibernate:
       ddl-auto: validate
@@ -15,3 +18,10 @@ spring:
 
 server:
   port: 8080
+
+management:
+  endpoint:
+    health:
+      probes:
+        # /actuator/health/liveness responde sin consultar la base (lo usa el keep-alive).
+        enabled: true

@@ -33,5 +33,5 @@ Thumbs.db
 .opencode/
 CLEANUP_PLAN.md
 
-# Secretos del despliegue en Oracle
-deploy/oracle/.env
+# Secretos de la VM de n8n
+deploy/n8n/.env

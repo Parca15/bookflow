@@ -1,5 +1,0 @@
-# Caddy obtiene y renueva el certificado HTTPS de Let's Encrypt automáticamente.
-{$API_DOMAIN} {
-	encode gzip
-	reverse_proxy backend:8080
-}

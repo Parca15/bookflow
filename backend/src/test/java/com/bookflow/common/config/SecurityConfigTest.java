@@ -15,7 +15,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@TestPropertySource(properties = "cors.allowed-origins=https://app.example.com")
+@TestPropertySource(properties = {
+    "cors.allowed-origins=https://app.example.com",
+    "management.endpoint.health.probes.enabled=true"
+})
 class SecurityConfigTest {
 
     @Autowired
@@ -24,6 +27,13 @@ class SecurityConfigTest {
     @Test
     void healthEndpoint_isPublic() throws Exception {
         mockMvc.perform(get("/actuator/health"))
+            .andExpect(status().isOk());
+    }
+
+    @Test
+    void livenessEndpoint_isPublic() throws Exception {
+        // Lo usa el keep-alive de Render: debe responder sin token.
+        mockMvc.perform(get("/actuator/health/liveness"))
             .andExpect(status().isOk());
     }
 
