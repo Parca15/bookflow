@@ -6,6 +6,12 @@ export const appointmentService = {
       params: { appointmentDate: date },
     }),
 
+  // Solo las citas entre dos fechas (yyyy-MM-dd, incluidas). Cada cita trae totalPaid y balance.
+  getRange: (companyId, from, to) =>
+    api.get(`/api/v1/appointments/company/${companyId}`, {
+      params: { from, to },
+    }),
+
   getById: (companyId, id) =>
     api.get(`/api/v1/appointments/company/${companyId}/${id}`),
 

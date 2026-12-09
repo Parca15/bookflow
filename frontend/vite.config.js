@@ -12,6 +12,19 @@ export default defineConfig({
       }
     }
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Librerías en archivos aparte: cambian poco, así el navegador las
+        // reutiliza de caché entre despliegues y solo baja el código de la app.
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          data: ['@tanstack/react-query', 'axios'],
+          motion: ['motion'],
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'jsdom',

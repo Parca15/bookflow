@@ -119,13 +119,10 @@ public class CashRegisterServiceImpl
                 )
             );
 
-        return cashRegisterRepository
-            .findAllByCompanyIdOrderByOpeningDateDesc(
-                companyId
-            )
-            .stream()
-            .map(this::toResponse)
-            .toList();
+        List<CashRegister> registers = cashRegisterRepository
+            .findAllByCompanyIdOrderByOpeningDateDesc(companyId);
+
+        return toResponses(registers);
     }
 
     @Override
@@ -235,18 +232,7 @@ public class CashRegisterServiceImpl
         CashRegister cashRegister
     ) {
 
-        CashRegisterResponse response =
-            new CashRegisterResponse();
-
-        response.setId(cashRegister.getId());
-        response.setCompanyId(cashRegister.getCompany().getId());
-        response.setOpeningDate(cashRegister.getOpeningDate());
-        response.setClosingDate(cashRegister.getClosingDate());
-        response.setOpeningAmount(cashRegister.getOpeningAmount());
-        response.setClosingAmount(cashRegister.getClosingAmount());
-        response.setExpectedCashAmount(cashRegister.getExpectedCashAmount());
-        response.setCashDifference(cashRegister.getCashDifference());
-        response.setStatus(cashRegister.getStatus());
+        CashRegisterResponse response = baseResponse(cashRegister);
 
         Long cashRegisterId = cashRegister.getId();
 
@@ -256,6 +242,65 @@ public class CashRegisterServiceImpl
         Map<PaymentMethod, BigDecimal> expensesByMethod = toPaymentMethodMap(
             expenseRepository.sumAmountsByMethodForCashRegister(cashRegisterId)
         );
+
+        fillTotals(response, paymentsByMethod, expensesByMethod);
+
+        fillMovements(
+            response,
+            paymentRepository.findAllByCashRegisterId(cashRegisterId),
+            expenseRepository.findAllByCashRegisterId(cashRegisterId)
+        );
+
+        return response;
+    }
+
+    /**
+     * Arma el historial de cajas con 4 consultas en total (sumas y movimientos de
+     * todas las cajas a la vez) en lugar de 4 consultas por cada caja.
+     */
+    private List<CashRegisterResponse> toResponses(List<CashRegister> registers) {
+        if (registers.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> ids = registers.stream().map(CashRegister::getId).toList();
+
+        Map<Long, Map<PaymentMethod, BigDecimal>> paymentSums =
+            toPaymentMethodMapByRegister(paymentRepository.sumAmountsByMethodForCashRegisters(ids));
+        Map<Long, Map<PaymentMethod, BigDecimal>> expenseSums =
+            toPaymentMethodMapByRegister(expenseRepository.sumAmountsByMethodForCashRegisters(ids));
+
+        Map<Long, List<com.bookflow.payment.entity.Payment>> paymentsByRegister =
+            paymentRepository.findAllByCashRegisterIdIn(ids).stream()
+                .collect(java.util.stream.Collectors.groupingBy(p -> p.getCashRegister().getId()));
+        Map<Long, List<com.bookflow.expense.entity.Expense>> expensesByRegister =
+            expenseRepository.findAllByCashRegisterIdIn(ids).stream()
+                .collect(java.util.stream.Collectors.groupingBy(e -> e.getCashRegister().getId()));
+
+        return registers.stream()
+            .map(cashRegister -> {
+                CashRegisterResponse response = baseResponse(cashRegister);
+                Long id = cashRegister.getId();
+                fillTotals(
+                    response,
+                    paymentSums.getOrDefault(id, Map.of()),
+                    expenseSums.getOrDefault(id, Map.of())
+                );
+                fillMovements(
+                    response,
+                    paymentsByRegister.getOrDefault(id, List.of()),
+                    expensesByRegister.getOrDefault(id, List.of())
+                );
+                return response;
+            })
+            .toList();
+    }
+
+    private void fillTotals(
+        CashRegisterResponse response,
+        Map<PaymentMethod, BigDecimal> paymentsByMethod,
+        Map<PaymentMethod, BigDecimal> expensesByMethod
+    ) {
 
         BigDecimal totalPayments = paymentsByMethod.values().stream()
             .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -275,9 +320,13 @@ public class CashRegisterServiceImpl
         response.setTotalExpenses(totalExpenses);
 
         response.setNetResult(totalPayments.subtract(totalExpenses));
+    }
 
-        List<com.bookflow.payment.entity.Payment> paymentEntities =
-            paymentRepository.findAllByCashRegisterId(cashRegisterId);
+    private void fillMovements(
+        CashRegisterResponse response,
+        List<com.bookflow.payment.entity.Payment> paymentEntities,
+        List<com.bookflow.expense.entity.Expense> expenseEntities
+    ) {
         List<com.bookflow.payment.dto.response.PaymentResponse> paymentResponses =
             paymentEntities.stream()
                 .map(paymentMapper::toResponse)
@@ -286,8 +335,6 @@ public class CashRegisterServiceImpl
                 .toList();
         response.setPayments(paymentResponses);
 
-        List<com.bookflow.expense.entity.Expense> expenseEntities =
-            expenseRepository.findAllByCashRegisterId(cashRegisterId);
         List<com.bookflow.expense.dto.response.ExpenseResponse> expenseResponses =
             expenseEntities.stream()
                 .map(expenseMapper::toResponse)
@@ -295,8 +342,36 @@ public class CashRegisterServiceImpl
                     com.bookflow.expense.dto.response.ExpenseResponse::getExpenseDate))
                 .toList();
         response.setExpenses(expenseResponses);
+    }
 
+    private CashRegisterResponse baseResponse(CashRegister cashRegister) {
+        CashRegisterResponse response = new CashRegisterResponse();
+
+        response.setId(cashRegister.getId());
+        response.setCompanyId(cashRegister.getCompany().getId());
+        response.setOpeningDate(cashRegister.getOpeningDate());
+        response.setClosingDate(cashRegister.getClosingDate());
+        response.setOpeningAmount(cashRegister.getOpeningAmount());
+        response.setClosingAmount(cashRegister.getClosingAmount());
+        response.setExpectedCashAmount(cashRegister.getExpectedCashAmount());
+        response.setCashDifference(cashRegister.getCashDifference());
+        response.setStatus(cashRegister.getStatus());
         return response;
+    }
+
+    private Map<Long, Map<PaymentMethod, BigDecimal>> toPaymentMethodMapByRegister(
+        List<Object[]> rows
+    ) {
+        Map<Long, Map<PaymentMethod, BigDecimal>> result = new java.util.HashMap<>();
+        if (rows == null) {
+            return result;
+        }
+        for (Object[] row : rows) {
+            BigDecimal amount = (BigDecimal) row[2];
+            result.computeIfAbsent((Long) row[0], k -> new java.util.EnumMap<>(PaymentMethod.class))
+                .put((PaymentMethod) row[1], amount != null ? amount : BigDecimal.ZERO);
+        }
+        return result;
     }
 
     private Map<PaymentMethod, BigDecimal> toPaymentMethodMap(

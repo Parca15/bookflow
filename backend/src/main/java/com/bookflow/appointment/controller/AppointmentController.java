@@ -90,8 +90,18 @@ public class AppointmentController {
     public ResponseEntity<List<AppointmentResponse>>
     findAllByCompanyAndDate(
         @PathVariable Long companyId,
-        @RequestParam(required = false) LocalDate appointmentDate
+        @RequestParam(required = false) LocalDate appointmentDate,
+        @RequestParam(required = false) LocalDate from,
+        @RequestParam(required = false) LocalDate to
     ) {
+
+        // Con from y to se devuelven solo las citas de ese rango (lo que usa el calendario);
+        // sin ellos se mantiene el comportamiento anterior.
+        if (from != null && to != null) {
+            return ResponseEntity.ok(
+                appointmentService.findAllByCompanyAndDateRange(companyId, from, to)
+            );
+        }
 
         return ResponseEntity.ok(
             appointmentService.findAllByCompanyAndDate(

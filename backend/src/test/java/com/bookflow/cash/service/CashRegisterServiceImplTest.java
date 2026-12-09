@@ -371,4 +371,50 @@ class CashRegisterServiceImplTest {
         assertThrows(ResourceNotFoundException.class,
             () -> cashRegisterService.findOpen(1L));
     }
+
+    @Test
+    void findAllByCompany_loadsTotalsAndMovementsOfAllRegistersInBatch() {
+        CashRegister first = new CashRegister();
+        first.setId(1L);
+        first.setCompany(company);
+        first.setStatus(CashRegisterStatus.CLOSED);
+        CashRegister second = new CashRegister();
+        second.setId(2L);
+        second.setCompany(company);
+        second.setStatus(CashRegisterStatus.OPEN);
+
+        Payment payment = new Payment();
+        payment.setId(7L);
+        payment.setCashRegister(second);
+        payment.setAmount(new BigDecimal("30000"));
+        payment.setPaymentMethod(PaymentMethod.CARD);
+
+        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(cashRegisterRepository.findAllByCompanyIdOrderByOpeningDateDesc(1L))
+            .thenReturn(List.of(second, first));
+        when(paymentRepository.sumAmountsByMethodForCashRegisters(List.of(2L, 1L)))
+            .thenReturn(List.<Object[]>of(
+                new Object[] { 2L, PaymentMethod.CARD, new BigDecimal("30000") },
+                new Object[] { 1L, PaymentMethod.CASH, new BigDecimal("5000") }
+            ));
+        when(expenseRepository.sumAmountsByMethodForCashRegisters(List.of(2L, 1L)))
+            .thenReturn(List.<Object[]>of(
+                new Object[] { 1L, PaymentMethod.CASH, new BigDecimal("2000") }
+            ));
+        when(paymentRepository.findAllByCashRegisterIdIn(List.of(2L, 1L))).thenReturn(List.of(payment));
+        when(expenseRepository.findAllByCashRegisterIdIn(List.of(2L, 1L))).thenReturn(List.of());
+
+        var result = cashRegisterService.findAllByCompany(1L);
+
+        assertEquals(2, result.size());
+        assertEquals(2L, result.get(0).getId());
+        assertEquals(new BigDecimal("30000"), result.get(0).getTotalCardPayments());
+        assertEquals(new BigDecimal("30000"), result.get(0).getNetResult());
+        assertEquals(1, result.get(0).getPayments().size());
+        assertEquals(new BigDecimal("5000"), result.get(1).getTotalCashPayments());
+        assertEquals(new BigDecimal("3000"), result.get(1).getNetResult());
+        assertTrue(result.get(1).getPayments().isEmpty());
+        verify(paymentRepository, never()).sumAmountsByMethodForCashRegister(anyLong());
+        verify(paymentRepository, never()).findAllByCashRegisterId(anyLong());
+    }
 }
