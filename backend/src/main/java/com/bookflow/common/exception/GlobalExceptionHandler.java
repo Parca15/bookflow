@@ -145,6 +145,23 @@ public class GlobalExceptionHandler {
         );
     }
 
+    /** Ruta que no existe (p. ej. Swagger apagado en producción): 404, no 500. */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse handleNoResource(
+        org.springframework.web.servlet.resource.NoResourceFoundException ex,
+        HttpServletRequest request
+    ) {
+
+        return new ErrorResponse(
+            LocalDateTime.now(),
+            HttpStatus.NOT_FOUND.value(),
+            HttpStatus.NOT_FOUND.getReasonPhrase(),
+            "Recurso no encontrado.",
+            request.getRequestURI()
+        );
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleIllegalArgument(
