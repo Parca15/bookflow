@@ -12,6 +12,13 @@ export const appointmentService = {
       params: { from, to },
     }),
 
+  // Pantalla de Pagos: una página de citas. filter = payable (con saldo pendiente),
+  // all, SCHEDULED, COMPLETED o CANCELLED. Respuesta: { content, totalElements, totalPages }.
+  getPaymentsPage: (companyId, filter = 'payable', page = 0, size = 24) =>
+    api.get(`/api/v1/appointments/company/${companyId}/paged`, {
+      params: { filter, page, size },
+    }),
+
   getById: (companyId, id) =>
     api.get(`/api/v1/appointments/company/${companyId}/${id}`),
 

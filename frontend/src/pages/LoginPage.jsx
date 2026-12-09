@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { authService } from '../services/authService'
 import { Eye, EyeOff, CalendarCheck, Wallet, BarChart3 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import Logo, { LogoMark } from '../components/Logo'
@@ -21,6 +22,9 @@ export default function LoginPage() {
   })
   const { login } = useAuth()
   const navigate = useNavigate()
+
+  // Mientras se llena el formulario, la base de datos ya va despertando.
+  useEffect(() => { authService.warmUp().catch(() => {}) }, [])
 
   const handleSubmit = async (e) => {
     e.preventDefault()

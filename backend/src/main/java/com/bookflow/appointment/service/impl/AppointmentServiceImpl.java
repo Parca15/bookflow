@@ -18,6 +18,10 @@ import com.bookflow.client.entity.Client;
 import com.bookflow.company.entity.Company;
 import com.bookflow.employee.entity.Employee;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -133,6 +137,48 @@ public class AppointmentServiceImpl implements AppointmentService {
                     from,
                     to
                 )
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<AppointmentResponse> findPageForPayments(
+        Long companyId,
+        String filter,
+        Pageable pageable
+    ) {
+        String key = filter == null || filter.isBlank() ? "payable" : filter.trim();
+
+        List<AppointmentStatus> statuses;
+        boolean onlyWithBalance = false;
+
+        if ("payable".equalsIgnoreCase(key)) {
+            statuses = List.of(AppointmentStatus.SCHEDULED, AppointmentStatus.COMPLETED);
+            onlyWithBalance = true;
+        } else if ("all".equalsIgnoreCase(key)) {
+            statuses = List.of(AppointmentStatus.values());
+        } else {
+            try {
+                statuses = List.of(AppointmentStatus.valueOf(key.toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Filtro de citas no válido: " + key);
+            }
+        }
+
+        // El orden lo fija la consulta (más recientes primero).
+        Pageable unsorted = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
+
+        Page<Appointment> page = appointmentRepository.findPageForPayments(
+            companyId,
+            statuses,
+            onlyWithBalance,
+            unsorted
+        );
+
+        return new PageImpl<>(
+            responseBuilder.buildAll(page.getContent()),
+            page.getPageable(),
+            page.getTotalElements()
         );
     }
 

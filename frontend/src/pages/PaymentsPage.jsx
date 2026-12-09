@@ -8,6 +8,7 @@ import { clientService } from '../services/clientService'
 import { cashService } from '../services/cashService'
 import { fmt, statusLabels, methodLabels, formatNumberWithDots, parseFormattedNumber } from '../utils/format'
 import { BentoCard } from '../components/BentoCard'
+import Pagination from '../components/Pagination'
 import {
   CreditCard,
   Calendar,
@@ -19,6 +20,7 @@ import toast from 'react-hot-toast'
 
 // Estados desde los que se puede registrar un abono
 const PAYABLE = ['SCHEDULED', 'COMPLETED']
+const PAGE_SIZE = 24
 
 export default function PaymentsPage() {
   const { user } = useAuth()
@@ -28,6 +30,9 @@ export default function PaymentsPage() {
   const [clientMap, setClientMap] = useState({})
   const [cashOpen, setCashOpen] = useState(null)
   const [filter, setFilter] = useState('payable')
+  const [page, setPage] = useState(0)
+  const [totalPages, setTotalPages] = useState(0)
+  const [payableCount, setPayableCount] = useState(0)
   const [loading, setLoading] = useState(true)
 
   // Modal de pago
@@ -43,14 +48,33 @@ export default function PaymentsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Antes se descargaban todas las citas de la historia y se filtraban aquí.
+  // Ahora el servidor filtra y devuelve de a una página.
+  const loadPage = async (nextFilter = filter, nextPage = page) => {
+    const res = await appointmentService.getPaymentsPage(user.companyId, nextFilter, nextPage, PAGE_SIZE)
+    const data = res.data || {}
+    setAppointments(data.content || [])
+    setTotalPages(data.totalPages || 0)
+    if (nextFilter === 'payable') setPayableCount(data.totalElements || 0)
+    return data
+  }
+
+  // Cuántas citas deben algo, para el encabezado, sin traer sus datos.
+  const refreshPayableCount = async () => {
+    try {
+      const res = await appointmentService.getPaymentsPage(user.companyId, 'payable', 0, 1)
+      setPayableCount(res.data?.totalElements || 0)
+    } catch {}
+  }
+
   const loadData = async () => {
     try {
       const [aptRes, cashRes, clientRes] = await Promise.allSettled([
-        appointmentService.getAll(user.companyId),
+        loadPage(filter, 0),
         cashService.getOpen(user.companyId),
         clientService.getAll(user.companyId),
       ])
-      if (aptRes.status === 'fulfilled') setAppointments(aptRes.value.data)
+      if (aptRes.status === 'rejected') toast.error('Error al cargar las citas')
       if (cashRes.status === 'fulfilled') setCashOpen(cashRes.value.data)
       if (clientRes.status === 'fulfilled') {
         const map = {}
@@ -64,8 +88,18 @@ export default function PaymentsPage() {
     }
   }
 
+  const changeView = async (nextFilter, nextPage) => {
+    setFilter(nextFilter)
+    setPage(nextPage)
+    try {
+      await loadPage(nextFilter, nextPage)
+    } catch (e) {
+      toast.error('Error al cargar las citas')
+    }
+  }
+
   const openPaymentModal = async (appointment) => {
-    if (!cashOpen && PAYABLE.includes(appointment.status) && (appointment.totalPrice || 0) > 0) {
+    if (!cashOpen && owes(appointment)) {
       toast.error('Debes abrir caja para registrar pagos')
       navigate('/cash')
       return
@@ -113,6 +147,9 @@ export default function PaymentsPage() {
       setBalance(balanceRes.data ?? 0)
       setForm({ amount: '', paymentMethod: form.paymentMethod, notes: '' })
       cashService.getOpen(user.companyId).then((r) => setCashOpen(r.data)).catch(() => {})
+      // La lista y el contador cambian: una cita pagada sale de «Por pagar».
+      loadPage().catch(() => {})
+      if (filter !== 'payable') refreshPayableCount()
       queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
       queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
     } catch (err) {
@@ -122,18 +159,10 @@ export default function PaymentsPage() {
     }
   }
 
-  const payableCount = appointments.filter(
-    (a) => PAYABLE.includes(a.status) && (a.totalPrice || 0) > 0
-  ).length
+  const filtered = appointments
 
-  const filtered =
-    filter === 'all'
-      ? appointments
-      : filter === 'payable'
-        ? appointments.filter(
-            (a) => PAYABLE.includes(a.status) && (a.totalPrice || 0) > 0
-          )
-        : appointments.filter((a) => a.status === filter)
+  // Lo que falta por pagar según el servidor; si no viene, se usa el total.
+  const owes = (a) => PAYABLE.includes(a.status) && Number(a.balance ?? a.totalPrice ?? 0) > 0
 
   if (loading) {
     return (
@@ -165,7 +194,7 @@ export default function PaymentsPage() {
         ].map(([key, label]) => (
           <button
             key={key}
-            onClick={() => setFilter(key)}
+            onClick={() => changeView(key, 0)}
             className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
               filter === key
                 ? 'bg-brand-600 text-white'
@@ -214,7 +243,7 @@ export default function PaymentsPage() {
 
             <div className="flex items-center justify-between">
               <span className="text-lg font-bold text-emerald-400">{fmt(apt.totalPrice)}</span>
-              {PAYABLE.includes(apt.status) && (apt.totalPrice || 0) > 0 ? (
+              {owes(apt) ? (
                 <button
                   onClick={() => openPaymentModal(apt)}
                   className={`btn-primary px-4 py-2 ${!cashOpen ? 'opacity-60' : ''}`}
@@ -233,6 +262,8 @@ export default function PaymentsPage() {
           </BentoCard>
         ))}
       </div>
+
+      <Pagination page={page} totalPages={totalPages} onPageChange={(p) => changeView(filter, p)} />
 
       {filtered.length === 0 && (
         <div className="text-center py-12 text-apple-secondary">

@@ -9,6 +9,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -48,5 +49,16 @@ class SecurityConfigTest {
         mockMvc.perform(get("/api/v1/clients").header("Origin", "https://app.example.com"))
             .andExpect(status().isUnauthorized())
             .andExpect(header().string("Access-Control-Allow-Origin", "https://app.example.com"));
+    }
+
+    @Test
+    void preflight_isCachedByTheBrowser() throws Exception {
+        // Sin Access-Control-Max-Age el navegador repite el OPTIONS antes de cada llamada.
+        mockMvc.perform(options("/api/v1/companies/1/reports/dashboard")
+                .header("Origin", "https://app.example.com")
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "authorization"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Max-Age", "7200"));
     }
 }
