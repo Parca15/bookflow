@@ -6,7 +6,10 @@ import com.bookflow.auth.dto.response.AuthResponse;
 import com.bookflow.auth.dto.response.UserResponse;
 import com.bookflow.auth.entity.User;
 import com.bookflow.auth.service.AuthService;
+import com.bookflow.auth.security.SessionCookie;
 import com.bookflow.auth.service.CurrentUserService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -25,6 +28,15 @@ public class AuthController {
 
     private final AuthService authService;
     private final CurrentUserService currentUserService;
+    private final SessionCookie sessionCookie;
+
+    /**
+     * Mientras sea false (lo normal), el JWT solo viaja en la cookie HttpOnly y no
+     * aparece en el cuerpo de las respuestas. AUTH_EXPOSE_TOKEN=true lo devuelve
+     * también en el cuerpo, solo para clientes antiguos que usan Authorization: Bearer.
+     */
+    @Value("${auth.expose-token:false}")
+    private boolean exposeToken;
 
     @PostMapping("/register")
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
@@ -32,9 +44,13 @@ public class AuthController {
         @Valid @RequestBody RegisterRequest request
     ) {
 
+        // El token del usuario recién creado nunca se devuelve: quien lo crea no
+        // debe poder actuar en su nombre.
+        AuthResponse response = authService.register(request);
+        response.setToken(null);
         return ResponseEntity
             .status(HttpStatus.CREATED)
-            .body(authService.register(request));
+            .body(response);
     }
 
     @PostMapping("/login")
@@ -42,9 +58,22 @@ public class AuthController {
         @Valid @RequestBody LoginRequest request
     ) {
 
-        return ResponseEntity.ok(
-            authService.login(request)
-        );
+        AuthResponse response = authService.login(request);
+        String cookie = sessionCookie.create(response.getToken());
+        if (!exposeToken) {
+            response.setToken(null);
+        }
+        return ResponseEntity.ok()
+            .header(HttpHeaders.SET_COOKIE, cookie)
+            .body(response);
+    }
+
+    /** Cierra la sesión borrando la cookie. Es pública: sin sesión no hace nada. */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout() {
+        return ResponseEntity.noContent()
+            .header(HttpHeaders.SET_COOKIE, sessionCookie.clear())
+            .build();
     }
 
     @GetMapping(

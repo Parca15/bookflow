@@ -4,11 +4,14 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -58,14 +61,55 @@ public class RateLimitFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    /** Cabecera con la IP del usuario que pone el Worker de Cloudflare (frontend/worker/index.js). */
+    static final String PROXY_CLIENT_IP_HEADER = "X-Bookflow-Client-IP";
+    static final String PROXY_SECRET_HEADER = "X-Bookflow-Proxy-Secret";
     /**
-     * IP real del cliente. En Render el tráfico entra por Cloudflare, que siempre
-     * reescribe CF-Connecting-IP con la IP que se conectó. El primer valor de
-     * X-Forwarded-For, en cambio, lo puede poner el propio cliente: confiar en él
-     * permitía saltarse el límite de login cambiando esa cabecera en cada intento.
-     * Sin Cloudflare (local, docker) se usa la última IP que añadió el proxy.
+     * IP con la que Cloudflare marca las peticiones que un Worker hace a otra zona
+     * (CF-Connecting-IP). Es la misma para todos los Workers de todas las cuentas.
      */
-    static String getClientIp(HttpServletRequest request) {
+    static final String CLOUDFLARE_WORKER_IP = "2a06:98c0:3600::103";
+
+    @Value("${auth.proxy-secret:}")
+    private String proxySecret = "";
+
+    String getClientIp(HttpServletRequest request) {
+        String cfIp = request.getHeader("CF-Connecting-IP");
+        String proxiedIp = request.getHeader(PROXY_CLIENT_IP_HEADER);
+        if (proxiedIp != null && !proxiedIp.isBlank() && isFromOurProxy(request, cfIp)) {
+            return proxiedIp.trim();
+        }
+        return getDirectClientIp(request);
+    }
+
+    /**
+     * El frontend llama a la API a través del Worker de Cloudflare, así que a Render
+     * todas las peticiones le llegan con la misma IP de Workers. El Worker manda la
+     * IP real del usuario en X-Bookflow-Client-IP.
+     *
+     * Con PROXY_SHARED_SECRET definido (en Render y como secreto del Worker) solo se
+     * cree esa cabecera si trae el secreto. Sin él se acepta de cualquier petición que
+     * venga de un Worker: alguien con su propio Worker podría falsearla, pero el límite
+     * por cuenta de LoginAttemptService sigue aplicando.
+     */
+    private boolean isFromOurProxy(HttpServletRequest request, String cfIp) {
+        if (proxySecret != null && !proxySecret.isBlank()) {
+            String sent = request.getHeader(PROXY_SECRET_HEADER);
+            return sent != null && MessageDigest.isEqual(
+                sent.getBytes(StandardCharsets.UTF_8),
+                proxySecret.getBytes(StandardCharsets.UTF_8)
+            );
+        }
+        return CLOUDFLARE_WORKER_IP.equalsIgnoreCase(cfIp == null ? "" : cfIp.trim());
+    }
+
+    /**
+     * IP real del cliente cuando llama directo a Render. Render está detrás de
+     * Cloudflare, que siempre reescribe CF-Connecting-IP con la IP que se conectó.
+     * El primer valor de X-Forwarded-For, en cambio, lo puede poner el propio
+     * cliente. Sin Cloudflare (local, docker) se usa la última IP que añadió el proxy.
+     */
+    static String getDirectClientIp(HttpServletRequest request) {
         String cfIp = request.getHeader("CF-Connecting-IP");
         if (cfIp != null && !cfIp.isBlank()) {
             return cfIp.trim();
@@ -76,6 +120,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return parts[parts.length - 1].trim();
         }
         return request.getRemoteAddr();
+    }
+
+    void setProxySecret(String proxySecret) {
+        this.proxySecret = proxySecret;
     }
 
     private static class RequestCounter {

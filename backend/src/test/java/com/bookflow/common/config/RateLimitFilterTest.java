@@ -14,14 +14,14 @@ class RateLimitFilterTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("CF-Connecting-IP", "198.51.100.10");
         request.addHeader("X-Forwarded-For", "1.2.3.4, 198.51.100.10");
-        assertEquals("198.51.100.10", RateLimitFilter.getClientIp(request));
+        assertEquals("198.51.100.10", new RateLimitFilter().getClientIp(request));
     }
 
     @Test
     void uses_last_forwarded_for_entry_added_by_proxy() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader("X-Forwarded-For", "1.2.3.4, 198.51.100.10");
-        assertEquals("198.51.100.10", RateLimitFilter.getClientIp(request));
+        assertEquals("198.51.100.10", new RateLimitFilter().getClientIp(request));
     }
 
     @Test
@@ -37,5 +37,36 @@ class RateLimitFilterTest {
             last = response.getStatus();
         }
         assertEquals(429, last);
+    }
+
+    @Test
+    void trusts_proxy_header_only_from_cloudflare_workers_when_no_secret() {
+        RateLimitFilter filter = new RateLimitFilter();
+        MockHttpServletRequest fromWorker = new MockHttpServletRequest();
+        fromWorker.addHeader("CF-Connecting-IP", RateLimitFilter.CLOUDFLARE_WORKER_IP);
+        fromWorker.addHeader(RateLimitFilter.PROXY_CLIENT_IP_HEADER, "203.0.113.5");
+        assertEquals("203.0.113.5", filter.getClientIp(fromWorker));
+
+        MockHttpServletRequest direct = new MockHttpServletRequest();
+        direct.addHeader("CF-Connecting-IP", "198.51.100.10");
+        direct.addHeader(RateLimitFilter.PROXY_CLIENT_IP_HEADER, "203.0.113.5");
+        assertEquals("198.51.100.10", filter.getClientIp(direct));
+    }
+
+    @Test
+    void requires_secret_when_configured() {
+        RateLimitFilter filter = new RateLimitFilter();
+        filter.setProxySecret("s3cret");
+
+        MockHttpServletRequest noSecret = new MockHttpServletRequest();
+        noSecret.addHeader("CF-Connecting-IP", RateLimitFilter.CLOUDFLARE_WORKER_IP);
+        noSecret.addHeader(RateLimitFilter.PROXY_CLIENT_IP_HEADER, "203.0.113.5");
+        assertEquals(RateLimitFilter.CLOUDFLARE_WORKER_IP, filter.getClientIp(noSecret));
+
+        MockHttpServletRequest withSecret = new MockHttpServletRequest();
+        withSecret.addHeader("CF-Connecting-IP", RateLimitFilter.CLOUDFLARE_WORKER_IP);
+        withSecret.addHeader(RateLimitFilter.PROXY_CLIENT_IP_HEADER, "203.0.113.5");
+        withSecret.addHeader(RateLimitFilter.PROXY_SECRET_HEADER, "s3cret");
+        assertEquals("203.0.113.5", filter.getClientIp(withSecret));
     }
 }
