@@ -33,7 +33,7 @@ export function BentoStatCard({ icon: Icon, label, value, color = 'brand', trend
         <div>
           <p className="text-sm" style={{ color: 'var(--apple-secondary)' }}>{label}</p>
           <p
-            className="text-3xl font-bold tracking-tight page-enter"
+            className="text-2xl sm:text-3xl font-bold tracking-tight page-enter"
           >
             {value}
           </p>
@@ -46,7 +46,7 @@ export function BentoStatCard({ icon: Icon, label, value, color = 'brand', trend
           )}
         </div>
         <div
-          className={`w-12 h-12 rounded-xl flex items-center justify-center spring-hover group-hover:scale-105 ${colorClasses[color]}`}
+          className={`hidden sm:flex w-12 h-12 shrink-0 rounded-xl items-center justify-center spring-hover group-hover:scale-105 ${colorClasses[color]}`}
         >
           <Icon className="w-6 h-6" />
         </div>

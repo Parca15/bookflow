@@ -1,20 +1,15 @@
-import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useQuery } from '@tanstack/react-query'
 import { reportService } from '../services/reportService'
 import LoadingSpinner from '../components/LoadingSpinner'
-import DashboardStats from './DashboardStats'
 import TodayAgenda from './TodayAgenda'
-import PaymentMethods from './PaymentMethods'
-import CashCard from './CashCard'
-import ExpensesCard from './ExpensesCard'
-import MonthlySummary from './MonthlySummary'
-import { TopServices, RecentAppointments } from './ServiceCards'
-import MonthCalendar from './MonthCalendar'
+import DayMoneyCard from './DayMoneyCard'
+import { BentoStatCard } from '../components/BentoCard'
+import { fmt } from './dashboardHelpers'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { Link } from 'react-router-dom'
-import { CalendarPlus, Wallet, UserPlus } from 'lucide-react'
+import { CalendarPlus, Wallet, UserPlus, DollarSign, Calendar, ArrowRight } from 'lucide-react'
 
 function greeting(date = new Date()) {
   const h = date.getHours()
@@ -25,13 +20,11 @@ function greeting(date = new Date()) {
 
 const QUICK_ACTIONS = [
   { to: '/calendar', icon: CalendarPlus, label: 'Agendar cita' },
-  { to: '/cash', icon: Wallet, label: 'Caja' },
   { to: '/clients', icon: UserPlus, label: 'Clientes' },
 ]
 
 export default function DashboardPage() {
   const { user } = useAuth()
-  const [monthAnchor, setMonthAnchor] = useState(new Date())
 
   const { data: res, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['dashboard', user?.companyId],
@@ -63,7 +56,6 @@ export default function DashboardPage() {
     totalPayments: d.todayPayments,
     totalAppointments: d.todayAppointments,
     netResult: d.todayNetResult,
-    totalServicesSold: d.topServices?.length || 0,
     cashPayments: d.cashPayments,
     cardPayments: d.cardPayments,
     transferPayments: d.transferPayments,
@@ -73,18 +65,9 @@ export default function DashboardPage() {
     transferExpenses: d.transferExpenses,
     otherExpenses: d.otherExpenses,
     totalExpenses: d.totalExpenses,
-    topServices: d.topServices,
-    recentAppointments: d.recentAppointments,
   }
 
-  const monthlyReport = {
-    totalPayments: d.monthlyPayments,
-    totalExpenses: d.monthlyExpenses,
-    netResult: d.monthlyNetResult,
-    totalAppointments: d.monthlyTotalAppointments,
-    completedAppointments: d.monthlyCompletedAppointments,
-    cancelledAppointments: d.monthlyCancelledAppointments,
-  }
+  const cashOpen = d.cashRegister?.status === 'OPEN'
 
   const clientMap = {}
   d.todayAppointmentsList?.forEach((a) => { clientMap[a.id] = a.clientName })
@@ -125,25 +108,40 @@ export default function DashboardPage() {
         </nav>
       </div>
 
-      <DashboardStats dailyReport={dailyReport} />
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
-        <TodayAgenda todayAppointments={todayAppointments} clientMap={clientMap} />
-        <PaymentMethods dailyReport={dailyReport} />
+      {/* Lo esencial del día: cuánto entró, cuántas citas hay y cómo está la caja */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
+        <BentoStatCard icon={DollarSign} label="Ingresos hoy" value={fmt(dailyReport.totalPayments)} color="green" />
+        <BentoStatCard icon={Calendar} label="Citas hoy" value={dailyReport.totalAppointments || 0} color="brand" />
+        <Link to="/cash" className="col-span-2 md:col-span-1 bento-card group hover:-translate-y-0.5 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm text-apple-secondary">Caja</p>
+            <p className={`text-2xl font-bold tracking-tight ${cashOpen ? 'text-emerald-600' : 'text-amber-600'}`}>
+              {cashOpen ? 'Abierta' : 'Cerrada'}
+            </p>
+            <p className="text-xs text-apple-secondary mt-1">
+              {cashOpen ? `Neto en caja ${fmt(d.cashRegister.netResult)}` : 'Toca para abrirla'}
+            </p>
+          </div>
+          <span className={`w-12 h-12 rounded-xl flex items-center justify-center ${cashOpen ? 'bg-emerald-500/15 text-emerald-600' : 'bg-amber-500/15 text-amber-600'}`}>
+            <Wallet className="w-6 h-6" />
+          </span>
+        </Link>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
-        <CashCard cashRegister={d.cashRegister} />
-        <ExpensesCard dailyReport={dailyReport} />
-        <MonthlySummary monthlyReport={monthlyReport} />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2">
+          <TodayAgenda todayAppointments={todayAppointments} clientMap={clientMap} />
+        </div>
+        <DayMoneyCard day={dailyReport} />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-        <TopServices topServices={dailyReport.topServices} />
-        <RecentAppointments recentAppointments={dailyReport.recentAppointments} />
-      </div>
-
-      <MonthCalendar monthAnchor={monthAnchor} setMonthAnchor={setMonthAnchor} aptCounts={d.appointmentCountsByDate || {}} />
+      <Link
+        to="/reports"
+        className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:underline"
+      >
+        Resumen del mes, servicios más vendidos y más en Reportes
+        <ArrowRight className="w-4 h-4" />
+      </Link>
     </div>
   )
 }
