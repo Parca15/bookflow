@@ -1,0 +1,78 @@
+# Avisos por correo cuando algo importante falla, sin servicios externos.
+#
+# Si falla la copia de seguridad, el CI de main o el despliegue (Deploy watch),
+# abre un issue con la etiqueta "alerta". GitHub te envía un correo por cada issue
+# nuevo de tu repositorio (y por cada comentario si vuelve a fallar).
+# Cuando el mismo workflow vuelve a salir bien, cierra el issue solo.
+#
+# Asegúrate de recibir esos correos: ver docs/MONITORING.md, sección "Correos de GitHub".
+name: Alerts
+
+on:
+  workflow_run:
+    workflows: ["DB Backup", "CI", "Deploy watch"]
+    types: [completed]
+
+permissions:
+  issues: write
+  actions: read
+
+concurrency:
+  group: alerts-${{ github.event.workflow_run.name }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    # El CI de los PR no es producción: solo cuenta lo que corre en main.
+    if: >-
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.event != 'pull_request' &&
+      contains(fromJSON('["success","failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Abrir, comentar o cerrar el issue de alerta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          set -euo pipefail
+          title="Alerta: falló «$WORKFLOW»"
+          gh api "repos/$REPO/labels" -f name=alerta -f color=d73a4a \
+            -f description="Fallo en producción detectado por GitHub Actions" >/dev/null 2>&1 || true
+
+          issue=$(gh api "repos/$REPO/issues?state=open&labels=alerta&per_page=100" \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          when=$(TZ=America/Bogota date '+%Y-%m-%d %H:%M (hora de Colombia)')
+
+          if [ "$CONCLUSION" = "success" ]; then
+            if [ -n "$issue" ]; then
+              gh api "repos/$REPO/issues/$issue/comments" \
+                -f body="Volvió a funcionar el $when: $RUN_URL" >/dev/null
+              gh api -X PATCH "repos/$REPO/issues/$issue" -f state=closed -f state_reason=completed >/dev/null
+              echo "Cerrado #$issue"
+            fi
+            exit 0
+          fi
+
+          case "$WORKFLOW" in
+            "DB Backup")    hint="La copia de seguridad de la base de datos de hoy no se hizo. Revisa el log; lo más común es un secret vencido (clave de Neon o token de R2)." ;;
+            "CI")           hint="Los tests o el build fallaron en main. Lo que se fusionó puede estar roto." ;;
+            "Deploy watch") hint="Falló el build de Cloudflare (frontend) o la app no respondió después del despliegue." ;;
+            *)              hint="" ;;
+          esac
+          body=$(printf '%s\n\n- Resultado: `%s`\n- Cuándo: %s\n- Commit: %s\n- Disparado por: `%s`\n- Log: %s\n\nEste issue se cierra solo cuando «%s» vuelva a salir bien.' \
+            "$hint" "$CONCLUSION" "$when" "$SHA" "$EVENT" "$RUN_URL" "$WORKFLOW")
+
+          if [ -n "$issue" ]; then
+            gh api "repos/$REPO/issues/$issue/comments" -f body="Volvió a fallar. $body" >/dev/null
+            echo "Comentado #$issue"
+          else
+            gh api "repos/$REPO/issues" -f title="$title" -f body="$body" -f "labels[]=alerta" \
+              -f "assignees[]=${{ github.repository_owner }}" --jq '"Abierto #\(.number)"'
+          fi

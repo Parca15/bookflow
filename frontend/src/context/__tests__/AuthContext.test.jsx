@@ -2,14 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, act } from '@testing-library/react'
 import { AuthProvider, useAuth } from '../AuthContext'
 import { authService } from '../../services/authService'
-import api from '../../services/api'
 
 vi.mock('../../services/authService', () => ({
-  authService: { login: vi.fn(), register: vi.fn(), me: vi.fn() },
-}))
-
-vi.mock('../../services/api', () => ({
-  default: { get: vi.fn(), defaults: { headers: { common: {} } } },
+  authService: { login: vi.fn(), me: vi.fn(), logout: vi.fn(() => Promise.resolve()) },
 }))
 
 let auth
@@ -37,17 +32,16 @@ describe('AuthContext', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     localStorage.clear()
-    api.defaults.headers.common = {}
     auth = undefined
   })
 
   it('starts without a user when nothing is stored', async () => {
     await renderProvider()
     expect(screen.getByTestId('user')).toHaveTextContent('anon')
-    expect(auth.token).toBeNull()
+    expect(auth.isAuthenticated).toBe(false)
   })
 
-  it('login stores the session and sets the auth header', async () => {
+  it('login stores the user but never the token', async () => {
     authService.login.mockResolvedValue({ data: loginResponse })
     await renderProvider()
 
@@ -57,10 +51,10 @@ describe('AuthContext', () => {
 
     expect(authService.login).toHaveBeenCalledWith('ana@salon.com', 'secreta')
     expect(screen.getByTestId('user')).toHaveTextContent('ana@salon.com')
-    expect(auth.token).toBe('jwt-123')
-    expect(localStorage.getItem('token')).toBe('jwt-123')
+    expect(auth.isAuthenticated).toBe(true)
+    expect(localStorage.getItem('token')).toBeNull()
+    expect(localStorage.getItem('user')).not.toContain('jwt-123')
     expect(JSON.parse(localStorage.getItem('user')).companyId).toBe(4)
-    expect(api.defaults.headers.common.Authorization).toBe('Bearer jwt-123')
   })
 
   it('login propagates errors and keeps the user signed out', async () => {
@@ -72,7 +66,7 @@ describe('AuthContext', () => {
     expect(localStorage.getItem('token')).toBeNull()
   })
 
-  it('logout clears storage, state and the auth header', async () => {
+  it('logout clears storage and state and asks the server to drop the cookie', async () => {
     authService.login.mockResolvedValue({ data: loginResponse })
     await renderProvider()
     await act(async () => { await auth.login('ana@salon.com', 'secreta') })
@@ -82,7 +76,7 @@ describe('AuthContext', () => {
     await waitFor(() => expect(screen.getByTestId('user')).toHaveTextContent('anon'))
     expect(localStorage.getItem('token')).toBeNull()
     expect(localStorage.getItem('user')).toBeNull()
-    expect(api.defaults.headers.common.Authorization).toBeUndefined()
+    expect(authService.logout).toHaveBeenCalled()
   })
 
   it('exposes permission, role and level checks for the current user', async () => {
@@ -101,17 +95,6 @@ describe('AuthContext', () => {
     expect(auth.hasMinimumLevel(51)).toBe(false)
   })
 
-  it('register signs the new user in', async () => {
-    authService.register.mockResolvedValue({ data: { ...loginResponse, token: 'jwt-new', role: 'SUPER_ADMIN' } })
-    await renderProvider()
-
-    await act(async () => { await auth.register({ email: 'ana@salon.com' }) })
-
-    expect(auth.token).toBe('jwt-new')
-    expect(auth.isSuperAdmin()).toBe(true)
-    expect(localStorage.getItem('token')).toBe('jwt-new')
-  })
-
   it('shows the saved session right away while it is checked in the background', async () => {
     let resolveMe
     authService.me.mockReturnValue(new Promise((r) => { resolveMe = r }))
@@ -122,7 +105,6 @@ describe('AuthContext', () => {
 
     // Sin esperar la respuesta del servidor
     expect(screen.getByTestId('user')).toHaveTextContent('ana@salon.com')
-    expect(api.defaults.headers.common.Authorization).toBe('Bearer jwt-123')
 
     await act(async () => { resolveMe({ data: { status: 'ACTIVE' } }) })
     expect(screen.getByTestId('user')).toHaveTextContent('ana@salon.com')
@@ -148,6 +130,12 @@ describe('AuthContext', () => {
     await act(async () => {})
 
     expect(screen.getByTestId('user')).toHaveTextContent('ana@salon.com')
+  })
+
+  it('removes a token left by the previous version', async () => {
+    localStorage.setItem('token', 'viejo')
+    await renderProvider()
+    expect(localStorage.getItem('token')).toBeNull()
   })
 
   it('signs out an inactive user', async () => {

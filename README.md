@@ -67,6 +67,7 @@ Sistema de gestión integral para salones de belleza y barberías. Multi-empresa
 ## Arquitectura
 
 📖 **[Ver documentación completa de arquitectura](docs/ARCHITECTURE.md)**
+📈 **[Monitoreo y avisos de errores en producción](docs/MONITORING.md)**
 
 ```
 ┌─────────────────────────────────────────────────────┐

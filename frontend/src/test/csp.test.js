@@ -25,4 +25,9 @@ describe('Content-Security-Policy', () => {
     expect(csp).not.toContain("'unsafe-eval'")
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/)
   })
+
+  it('deja enviar errores a Sentry', () => {
+    const csp = headers.split('\n').find((l) => l.includes('Content-Security-Policy:'))
+    expect(csp).toMatch(/connect-src[^;]*https:\/\/\*\.ingest\.sentry\.io/)
+  })
 })

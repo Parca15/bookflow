@@ -23,7 +23,6 @@ describe('handleUnauthorized', () => {
 
     await expect(handleUnauthorized(error)).rejects.toBe(error)
 
-    expect(localStorage.getItem('token')).toBeNull()
     expect(localStorage.getItem('user')).toBeNull()
     expect(assign).toHaveBeenCalledWith('/login')
   })
@@ -31,14 +30,14 @@ describe('handleUnauthorized', () => {
   it('does not log out when the login request itself fails', async () => {
     await expect(handleUnauthorized(errorFor(401, '/api/v1/auth/login'))).rejects.toBeTruthy()
 
-    expect(localStorage.getItem('token')).toBe('abc')
+    expect(localStorage.getItem('user')).not.toBeNull()
     expect(assign).not.toHaveBeenCalled()
   })
 
   it('keeps the session on other errors', async () => {
     await expect(handleUnauthorized(errorFor(500, '/api/v1/companies/1/clients'))).rejects.toBeTruthy()
 
-    expect(localStorage.getItem('token')).toBe('abc')
+    expect(localStorage.getItem('user')).not.toBeNull()
     expect(assign).not.toHaveBeenCalled()
   })
 

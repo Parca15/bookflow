@@ -18,6 +18,10 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
+      # Secreto compartido con el Worker de Cloudflare (proxy de /api). Opcional:
+      # pon el mismo valor como secreto PROXY_SHARED_SECRET del Worker.
+      - key: PROXY_SHARED_SECRET
+        sync: false
       - key: CORS_ORIGINS
         value: https://bookflow.h6cy6knypg.workers.dev
       # Integración con n8n (WhatsApp). Vacías = no se envían eventos.
@@ -35,4 +39,7 @@ services:
       - key: EVOLUTION_API_KEY
         sync: false
       - key: WHATSAPP_WEBHOOK_TOKEN
+        sync: false
+      # Sentry (errores del backend). Vacía = no se envía nada. Ver docs/MONITORING.md
+      - key: SENTRY_DSN
         sync: false

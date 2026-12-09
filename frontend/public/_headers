@@ -9,13 +9,13 @@
 
 # Cabeceras de seguridad para toda la app.
 # - CSP: solo scripts propios (más el script de tema de index.html, por su hash) y
-#   solo llamadas a la API de Render. Si alguien lograra inyectar HTML, el navegador
+#   solo llamadas al mismo origen (/api lo reenvía el Worker a Render) y a Sentry (avisos de errores). Si alguien lograra inyectar HTML, el navegador
 #   no ejecutaría su JavaScript ni le dejaría enviar el token a otro dominio.
 #   Si cambias el <script> inline de index.html, actualiza su hash
 #   (el test src/test/csp.test.js avisa si no coinciden).
 # - frame-ancestors / X-Frame-Options: nadie puede meter la app en un iframe (clickjacking).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-PTJHdGdgzzKk88IjYKVgfrynbE0qgpXKVvDOWK+k1iE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://bookflow-api-ki89.onrender.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-PTJHdGdgzzKk88IjYKVgfrynbE0qgpXKVvDOWK+k1iE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

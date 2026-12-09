@@ -33,3 +33,6 @@ springdoc:
     enabled: ${SWAGGER_ENABLED:false}
   swagger-ui:
     enabled: ${SWAGGER_ENABLED:false}
+
+sentry:
+  environment: ${SENTRY_ENVIRONMENT:production}
