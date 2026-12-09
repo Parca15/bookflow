@@ -9,6 +9,9 @@ export const authService = {
   warmUp: () =>
     api.get('/actuator/health', { timeout: 15000 }),
 
+  logout: () =>
+    api.post('/api/v1/auth/logout'),
+
   me: () =>
     api.get('/api/v1/auth/me'),
 

@@ -18,22 +18,15 @@ const renderAt = () =>
   )
 
 describe('PrivateRoute', () => {
-  it('redirects to /login without a token', () => {
-    useAuth.mockReturnValue({ token: null, user: null })
+  it('redirects to /login without a signed-in user', () => {
+    useAuth.mockReturnValue({ user: null })
     renderAt()
     expect(screen.getByText('Pantalla de login')).toBeInTheDocument()
     expect(screen.queryByText('Contenido privado')).not.toBeInTheDocument()
   })
 
-  it('shows a spinner while the user is not loaded yet', () => {
-    useAuth.mockReturnValue({ token: 'abc', user: null })
-    const { container } = renderAt()
-    expect(screen.queryByText('Contenido privado')).not.toBeInTheDocument()
-    expect(container.querySelector('.animate-spin')).toBeInTheDocument()
-  })
-
   it('renders the protected content for a signed-in user', () => {
-    useAuth.mockReturnValue({ token: 'abc', user: { id: 1 } })
+    useAuth.mockReturnValue({ user: { id: 1 } })
     renderAt()
     expect(screen.getByText('Contenido privado')).toBeInTheDocument()
   })

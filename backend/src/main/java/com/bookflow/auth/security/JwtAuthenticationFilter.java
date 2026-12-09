@@ -76,6 +76,9 @@ public class JwtAuthenticationFilter
         filterChain.doFilter(request, response);
     }
 
+    /** Cabecera que el frontend pone en todas sus llamadas (ver frontend/src/services/api.js). */
+    public static final String CSRF_HEADER = "X-Requested-With";
+
     private String getJwtFromRequest(
         HttpServletRequest request
     ) {
@@ -89,6 +92,25 @@ public class JwtAuthenticationFilter
             return bearerToken.substring(7);
         }
 
+        String cookieToken = SessionCookie.read(request);
+        if (StringUtils.hasText(cookieToken) && passesCsrfCheck(request)) {
+            return cookieToken;
+        }
+
         return null;
+    }
+
+    /**
+     * Segunda defensa contra CSRF además de SameSite=Strict: si la sesión viene en
+     * la cookie, las peticiones que cambian datos deben traer una cabecera propia.
+     * Un formulario o un <img> de otro sitio no pueden ponerla, y un fetch de otro
+     * origen con esa cabecera necesita un preflight CORS que no se le concede.
+     */
+    static boolean passesCsrfCheck(HttpServletRequest request) {
+        String method = request.getMethod();
+        if ("GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method)) {
+            return true;
+        }
+        return StringUtils.hasText(request.getHeader(CSRF_HEADER));
     }
 }

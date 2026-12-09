@@ -1,33 +1,36 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { authService } from '../services/authService'
-import api from '../services/api'
+import { USER_KEY } from '../services/api'
 
 const AuthContext = createContext(null)
 
-// Sesión guardada en este navegador (si la hay). Se lee una sola vez al arrancar.
-function readStoredSession() {
+// Usuario guardado en este navegador (si lo hay). Se lee una sola vez al arrancar.
+// El token no se guarda aquí: viaja en una cookie HttpOnly que JavaScript no puede leer.
+function readStoredUser() {
   try {
-    const token = localStorage.getItem('token')
-    const user = JSON.parse(localStorage.getItem('user') || 'null')
-    if (token && user) return { token, user }
-  } catch { /* JSON dañado: se trata como sin sesión */ }
-  return { token: null, user: null }
+    // Sesiones de la versión anterior, que guardaba el token en localStorage.
+    localStorage.removeItem('token')
+    return JSON.parse(localStorage.getItem(USER_KEY) || 'null')
+  } catch { /* JSON dañado o sin almacenamiento: se trata como sin sesión */ }
+  return null
+}
+
+// Lo que se guarda del usuario: sus datos, nunca el token.
+function storeUser(data) {
+  const { token: _token, tokenType: _tokenType, ...user } = data || {}
+  try { localStorage.setItem(USER_KEY, JSON.stringify(user)) } catch { /* modo privado */ }
+  return user
 }
 
 export function AuthProvider({ children }) {
-  // La app se muestra de inmediato con la sesión guardada y la valida con el servidor
-  // en segundo plano. Antes se esperaba la respuesta de /auth/me (1,5 s o más, y
-  // hasta ~30 s si el servidor estaba dormido) con la pantalla en blanco.
-  const [session] = useState(readStoredSession)
-  const [user, setUser] = useState(session.user)
-  const [token, setToken] = useState(session.token)
-
-  if (session.token && !api.defaults.headers.common['Authorization']) {
-    api.defaults.headers.common['Authorization'] = `Bearer ${session.token}`
-  }
+  // La app se muestra de inmediato con el usuario guardado y la sesión se valida
+  // con el servidor en segundo plano. Antes se esperaba la respuesta de /auth/me
+  // (1,5 s o más, y hasta ~30 s si el servidor estaba dormido) con la pantalla en blanco.
+  const [storedUser] = useState(readStoredUser)
+  const [user, setUser] = useState(storedUser)
 
   useEffect(() => {
-    if (!session.token) return
+    if (!storedUser) return
     let cancelled = false
     authService.me()
       .then(({ data: freshUser }) => {
@@ -35,7 +38,7 @@ export function AuthProvider({ children }) {
       })
       .catch((err) => {
         const status = err?.response?.status
-        // Token vencido, inválido o usuario eliminado. Con un error de red o del
+        // Cookie vencida, inválida o usuario eliminado. Con un error de red o del
         // servidor se mantiene la sesión guardada.
         if (!cancelled && (status === 401 || status === 403 || status === 404)) logout()
       })
@@ -45,30 +48,17 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const { data } = await authService.login(email, password)
-    setToken(data.token)
-    setUser(data)
-    localStorage.setItem('token', data.token)
-    localStorage.setItem('user', JSON.stringify(data))
-    api.defaults.headers.common['Authorization'] = `Bearer ${data.token}`
-    return data
-  }
-
-  const register = async (userData) => {
-    const { data } = await authService.register(userData)
-    setToken(data.token)
-    setUser(data)
-    localStorage.setItem('token', data.token)
-    localStorage.setItem('user', JSON.stringify(data))
-    api.defaults.headers.common['Authorization'] = `Bearer ${data.token}`
-    return data
+    const saved = storeUser(data)
+    setUser(saved)
+    return saved
   }
 
   const logout = () => {
-    setToken(null)
     setUser(null)
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-    delete api.defaults.headers.common['Authorization']
+    try { localStorage.removeItem(USER_KEY) } catch { /* sin almacenamiento */ }
+    // Borra la cookie HttpOnly en el servidor. Si falla (sin red), la cookie
+    // vence sola y la app ya no la usa.
+    authService.logout().catch(() => {})
   }
 
   const hasPermission = (module) => {
@@ -85,7 +75,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, hasPermission, isSuperAdmin, hasMinimumLevel }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, logout, hasPermission, isSuperAdmin, hasMinimumLevel }}>
       {children}
     </AuthContext.Provider>
   )

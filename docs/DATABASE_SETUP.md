@@ -96,4 +96,9 @@ SELECT rp.module FROM role_permissions rp WHERE rp.role_id = 2;
 
 | Variable | Valor |
 |----------|-------|
-| `VITE_API_URL` | `https://bookflow-api-ki89.onrender.com` |
+| `API_ORIGIN` (variable del Worker, opcional) | `https://bookflow-api-ki89.onrender.com` |
+| `PROXY_SHARED_SECRET` (secreto del Worker, opcional) | el mismo valor que en Render |
+
+El frontend ya no llama a Render directo: el Worker (`frontend/worker/index.js`,
+configurado en `frontend/wrangler.jsonc`) sirve la app y reenvía `/api/*` a Render.
+Así la sesión viaja en una cookie HttpOnly de primera parte. `VITE_API_URL` ya no se usa.
