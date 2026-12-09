@@ -9,7 +9,13 @@ import com.bookflow.appointment.entity.AppointmentItem;
 import com.bookflow.appointment.entity.AppointmentStatus;
 import com.bookflow.appointment.mapper.AppointmentMapper;
 import com.bookflow.appointment.repository.AppointmentRepository;
+import com.bookflow.appointment.dto.request.UpdateAppointmentRequest;
 import com.bookflow.appointment.service.impl.AppointmentServiceImpl;
+import com.bookflow.appointment.service.support.AppointmentCouponHandler;
+import com.bookflow.appointment.service.support.AppointmentItemFactory;
+import com.bookflow.appointment.service.support.AppointmentLookup;
+import com.bookflow.appointment.service.support.AppointmentResponseBuilder;
+import com.bookflow.appointment.service.support.AppointmentValidator;
 import com.bookflow.catalog.entity.Catalog;
 import com.bookflow.catalog.entity.CatalogStatus;
 import com.bookflow.catalog.repository.CatalogRepository;
@@ -34,7 +40,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -68,7 +73,6 @@ class AppointmentServiceImplTest {
     @Mock private ScheduleRepository scheduleRepository;
     @Mock private PromotionService promotionService;
 
-    @InjectMocks
     private AppointmentServiceImpl appointmentService;
 
     private Company company;
@@ -79,6 +83,19 @@ class AppointmentServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        // Piezas reales sobre repositorios simulados: se prueba el comportamiento completo
+        AppointmentLookup lookup = new AppointmentLookup(
+            appointmentRepository, companyRepository, clientRepository,
+            employeeRepository, catalogRepository);
+        AppointmentValidator validator = new AppointmentValidator(appointmentRepository, scheduleRepository);
+        appointmentService = new AppointmentServiceImpl(
+            appointmentRepository,
+            lookup,
+            validator,
+            new AppointmentItemFactory(lookup, validator),
+            new AppointmentCouponHandler(promotionService),
+            new AppointmentResponseBuilder(appointmentMapper));
+
         company = new Company();
         company.setId(COMPANY_ID);
 
@@ -253,6 +270,59 @@ class AppointmentServiceImplTest {
             .thenReturn(List.of(existing(AppointmentStatus.SCHEDULED, LocalTime.of(9, 30), LocalTime.of(10, 0))));
 
         assertDoesNotThrow(() -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+    }
+
+    // ---------- update ----------
+
+    private UpdateAppointmentRequest updateRequest(LocalTime start) {
+        CreateAppointmentRequest base = request(start);
+        UpdateAppointmentRequest req = new UpdateAppointmentRequest();
+        req.setClientId(base.getClientId());
+        req.setEmployeeId(base.getEmployeeId());
+        req.setAppointmentDate(base.getAppointmentDate());
+        req.setStartTime(base.getStartTime());
+        req.setServices(base.getServices());
+        req.setNotes("Cambio de hora");
+        return req;
+    }
+
+    @Test
+    void update_movesAppointmentAndReplacesServices() {
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0), LocalTime.of(9, 30));
+        a.getServices().add(new AppointmentItem());
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        // La propia cita no cuenta como solapamiento
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date)).thenReturn(List.of(a));
+
+        appointmentService.update(COMPANY_ID, 99L, updateRequest(LocalTime.of(9, 15)));
+
+        assertEquals(LocalTime.of(9, 15), a.getStartTime());
+        assertEquals(LocalTime.of(9, 45), a.getEndTime());
+        assertEquals("Cambio de hora", a.getNotes());
+        assertEquals(1, a.getServices().size());
+        assertSame(haircut, a.getServices().get(0).getCatalog());
+    }
+
+    @Test
+    void update_cancelledAppointment_throws() {
+        Appointment a = existing(AppointmentStatus.CANCELLED, LocalTime.of(9, 0), LocalTime.of(9, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.update(COMPANY_ID, 99L, updateRequest(LocalTime.of(10, 0))));
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void update_overlapWithAnotherAppointment_throws() {
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0), LocalTime.of(9, 30));
+        Appointment other = existing(AppointmentStatus.SCHEDULED, LocalTime.of(10, 0), LocalTime.of(10, 30));
+        other.setId(100L);
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date)).thenReturn(List.of(a, other));
+
+        assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.update(COMPANY_ID, 99L, updateRequest(LocalTime.of(10, 0))));
     }
 
     // ---------- status ----------
