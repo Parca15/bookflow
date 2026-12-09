@@ -19,7 +19,7 @@ services:
       - key: JWT_SECRET
         sync: false
       - key: CORS_ORIGINS
-        value: https://bookflow.h6cy6knypg.workers.dev,http://localhost:5173
+        value: https://bookflow.h6cy6knypg.workers.dev
       # Integración con n8n (WhatsApp). Vacías = no se envían eventos.
       # AUTOMATION_WEBHOOK_URL: https://<N8N_DOMAIN>/webhook/bookflow-events
       - key: AUTOMATION_WEBHOOK_URL

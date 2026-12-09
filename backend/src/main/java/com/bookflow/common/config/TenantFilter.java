@@ -28,15 +28,16 @@ public class TenantFilter extends OncePerRequestFilter {
     private static final Pattern APPOINTMENT_COMPANY_PATTERN =
         Pattern.compile("/api/v1/appointments/company/(\\d+)");
 
+    // Prefijos que no pasan por el control de empresa. OJO: no incluir aquí
+    // "/api/v1/companies": como se compara con startsWith, dejaría sin control
+    // todas las rutas /api/v1/companies/{id}/... (clientes, pagos, reportes...).
+    // Las rutas sin companyId en la URL ya pasan solas (extractCompanyIdFromPath = null).
     private static final String[] TENANT_EXEMPT_PATHS = {
         "/api/v1/auth/login",
-        "/api/v1/auth/register",
-        "/api/v1/companies",
         // La API de n8n usa API key por empresa (ver automation.security), no usuarios.
-        "/api/v1/integrations",
+        "/api/v1/integrations/",
         "/v3/api-docs",
-        "/swagger-ui",
-        "/swagger-ui.html"
+        "/swagger-ui"
     };
 
     @Override

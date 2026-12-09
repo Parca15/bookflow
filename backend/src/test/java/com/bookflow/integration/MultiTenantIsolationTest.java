@@ -94,7 +94,7 @@ class MultiTenantIsolationTest {
     }
 
     @Test
-    void duplicate_email_across_companies_allowed() {
+    void duplicate_email_across_companies_rejected() {
 
         RegisterRequest regA = new RegisterRequest();
         regA.setCompanyId(companyA.getId());
@@ -110,10 +110,14 @@ class MultiTenantIsolationTest {
         regB.setFullName("User B");
         regB.setRoleId(ADMIN_ROLE_ID);
 
-        AuthResponse responseA = authService.register(regA);
-        AuthResponse responseB = authService.register(regB);
+        // El login es por email: un email repetido en otra empresa bloquearía
+        // el acceso del usuario original.
+        authService.register(regA);
 
-        assertNotEquals(responseA.getUserId(), responseB.getUserId());
+        assertThrows(
+            ResourceAlreadyExistsException.class,
+            () -> authService.register(regB)
+        );
     }
 
     @Test

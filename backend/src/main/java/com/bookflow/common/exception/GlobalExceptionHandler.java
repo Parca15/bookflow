@@ -92,6 +92,59 @@ public class GlobalExceptionHandler {
         );
     }
 
+    /**
+     * Cuenta desactivada, bloqueada, etc. Se responde igual que con una clave
+     * incorrecta para no revelar qué cuentas existen.
+     */
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ErrorResponse handleAuthentication(
+        org.springframework.security.core.AuthenticationException ex,
+        HttpServletRequest request
+    ) {
+
+        return new ErrorResponse(
+            LocalDateTime.now(),
+            HttpStatus.UNAUTHORIZED.value(),
+            HttpStatus.UNAUTHORIZED.getReasonPhrase(),
+            "Credenciales inválidas. Verifica tu email y contraseña.",
+            request.getRequestURI()
+        );
+    }
+
+    /** @PreAuthorize rechazado: es un 403, no un error interno. */
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public ErrorResponse handleAccessDenied(
+        org.springframework.security.access.AccessDeniedException ex,
+        HttpServletRequest request
+    ) {
+
+        return new ErrorResponse(
+            LocalDateTime.now(),
+            HttpStatus.FORBIDDEN.value(),
+            HttpStatus.FORBIDDEN.getReasonPhrase(),
+            "No tienes permiso para realizar esta acción.",
+            request.getRequestURI()
+        );
+    }
+
+    @ExceptionHandler(com.bookflow.auth.security.LoginAttemptService.TooManyLoginAttemptsException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    public ErrorResponse handleTooManyLoginAttempts(
+        RuntimeException ex,
+        HttpServletRequest request
+    ) {
+
+        return new ErrorResponse(
+            LocalDateTime.now(),
+            HttpStatus.TOO_MANY_REQUESTS.value(),
+            HttpStatus.TOO_MANY_REQUESTS.getReasonPhrase(),
+            ex.getMessage(),
+            request.getRequestURI()
+        );
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleIllegalArgument(
