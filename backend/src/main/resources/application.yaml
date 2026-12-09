@@ -37,3 +37,23 @@ automation:
   timezone: ${AUTOMATION_TIMEZONE:America/Bogota}
   default-country-code: ${AUTOMATION_COUNTRY_CODE:57}
   reminder-hours-before: ${AUTOMATION_REMINDER_HOURS:24}
+
+# Sentry (errores en producción, plan gratis). Sin SENTRY_DSN queda apagado,
+# así que en local y en los tests no envía nada.
+sentry:
+  dsn: ${SENTRY_DSN:}
+  environment: ${SENTRY_ENVIRONMENT:development}
+  # Render define RENDER_GIT_COMMIT: cada error queda ligado al commit desplegado.
+  release: ${RENDER_GIT_COMMIT:}
+  # Nada de cabeceras, cookies, IP ni cuerpo de las peticiones (tokens, datos de clientes).
+  send-default-pii: false
+  max-request-body-size: none
+  # Sin trazas de rendimiento: la cuota gratis se usa solo para errores.
+  traces-sample-rate: 0.0
+  # Los errores esperados (404, validación, login fallido) los maneja
+  # GlobalExceptionHandler y no llegan a Sentry. Los inesperados se registran con
+  # log.error y la integración con logback los envía con su traza completa.
+  exception-resolver-order: 2147483647
+  logging:
+    minimum-event-level: error
+    minimum-breadcrumb-level: info

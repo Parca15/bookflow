@@ -41,7 +41,7 @@ Límites a tener en cuenta (diciembre 2026):
    - URL: `https://<tu-servicio>.onrender.com/actuator/health/liveness`
    - Schedule: *Every 10 minutes*.
    - En *Advanced*, timeout de 30 s o más (si el servicio estaba dormido tarda en responder).
-   - Activa las notificaciones de fallo por correo si quieres enterarte cuando la API caiga.
+   - Activa las notificaciones de fallo por correo (ver [MONITORING.md](MONITORING.md)).
 3. Guarda y revisa en el historial que responde `200` con `{"status":"UP"}`.
 
 ### Respaldo: GitHub Actions

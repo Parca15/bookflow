@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import { reportError } from '../monitoring'
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -13,6 +14,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('Error Boundary caught:', error, errorInfo)
+    reportError(error, { componentStack: errorInfo?.componentStack })
   }
 
   render() {

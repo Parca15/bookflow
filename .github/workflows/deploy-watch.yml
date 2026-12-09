@@ -1,0 +1,83 @@
+# Vigila cada despliegue de main.
+#
+# - Frontend: Cloudflare Workers Builds publica un check "Workers Builds: ..." en el
+#   commit. Este workflow espera a que termine y falla si el build de Cloudflare falló.
+# - Después prueba que el frontend y la API respondan.
+# - Render avisa por su cuenta por correo cuando falla un deploy del backend
+#   (ver docs/MONITORING.md); aquí solo se comprueba que la API siga viva.
+#
+# Si este workflow falla, alerts.yml abre un issue y GitHub te manda un correo.
+#
+# Variables (Settings > Secrets and variables > Actions > Variables):
+#   FRONTEND_URL  p. ej. https://bookflow.h6cy6knypg.workers.dev
+#   BACKEND_URL   p. ej. https://bookflow-api-ki89.onrender.com (la misma del keep-alive)
+name: Deploy watch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+
+concurrency:
+  group: deploy-watch
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Esperar el build de Cloudflare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # Hasta 20 minutos: el build suele tardar 1-3.
+          for i in $(seq 1 40); do
+            runs=$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.app.slug == "cloudflare-workers-and-pages")]')
+            total=$(jq 'length' <<< "$runs")
+            pending=$(jq '[.[] | select(.status != "completed")] | length' <<< "$runs")
+            if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ]; then
+              jq -r '.[] | "\(.name): \(.conclusion)  \(.details_url)"' <<< "$runs"
+              failed=$(jq '[.[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral")] | length' <<< "$runs")
+              if [ "$failed" -gt 0 ]; then
+                echo "::error::Falló el build de Cloudflare (frontend). Abre el enlace de arriba para ver el log."
+                exit 1
+              fi
+              exit 0
+            fi
+            sleep 30
+          done
+          if [ "$total" -eq 0 ]; then
+            echo "::warning::Cloudflare no publicó ningún check para este commit (¿cambió la integración con GitHub?)"
+          else
+            echo "::error::El build de Cloudflare no terminó en 20 minutos"
+            exit 1
+          fi
+
+      - name: Comprobar que la app responde
+        env:
+          FRONTEND_URL: ${{ vars.FRONTEND_URL }}
+          BACKEND_URL: ${{ vars.BACKEND_URL }}
+        run: |
+          set -euo pipefail
+          if [ -n "$FRONTEND_URL" ]; then
+            curl -fsS -o /dev/null --retry 3 --retry-delay 10 --retry-all-errors --max-time 30 "$FRONTEND_URL"
+            echo "Frontend OK: $FRONTEND_URL"
+          else
+            echo "::warning::Define la variable FRONTEND_URL (ver docs/MONITORING.md)"
+          fi
+          if [ -n "$BACKEND_URL" ]; then
+            # Render puede tardar unos minutos en terminar su propio deploy y en despertar.
+            curl -fsS --retry 8 --retry-delay 30 --retry-all-errors --max-time 120 \
+              "${BACKEND_URL%/}/actuator/health/liveness"
+            echo
+            echo "API OK: $BACKEND_URL"
+          fi
