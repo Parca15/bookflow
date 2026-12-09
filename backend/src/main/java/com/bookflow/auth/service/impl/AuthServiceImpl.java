@@ -183,6 +183,7 @@ public class AuthServiceImpl implements AuthService {
         if (id.equals(requestUserId)) {
             throw new BusinessException("No puedes desactivarte a ti mismo");
         }
+        assertCanManageUser(requestUserId, id);
         deactivateUser(id);
     }
 
@@ -196,6 +197,46 @@ public class AuthServiceImpl implements AuthService {
             );
         user.setStatus(UserStatus.ACTIVE);
         userRepository.save(user);
+    }
+
+    @Override
+    public void activateUser(Long id, Long requestUserId) {
+        assertCanManageUser(requestUserId, id);
+        activateUser(id);
+    }
+
+    /**
+     * Un usuario que no es SUPER_ADMIN (nivel < 100) solo puede gestionar
+     * usuarios de su propia empresa con un nivel inferior al suyo.
+     */
+    private void assertCanManageUser(Long requestUserId, Long targetUserId) {
+        User requester = userRepository.findById(requestUserId)
+            .orElseThrow(() ->
+                new ResourceNotFoundException(
+                    "No se encontró el usuario con id: " + requestUserId
+                )
+            );
+        if (requester.getRole().getLevel() >= 100) {
+            return;
+        }
+        User target = userRepository.findById(targetUserId)
+            .orElseThrow(() ->
+                new ResourceNotFoundException(
+                    "No se encontró el usuario con id: " + targetUserId
+                )
+            );
+        Long requesterCompany = requester.getCompany() == null ? null : requester.getCompany().getId();
+        Long targetCompany = target.getCompany() == null ? null : target.getCompany().getId();
+        if (requesterCompany == null || !requesterCompany.equals(targetCompany)) {
+            throw new ResourceNotFoundException(
+                "No se encontró el usuario con id: " + targetUserId
+            );
+        }
+        if (target.getRole().getLevel() >= requester.getRole().getLevel()) {
+            throw new BusinessException(
+                "No puedes gestionar un usuario con nivel igual o superior al tuyo."
+            );
+        }
     }
 
     @Override
@@ -214,6 +255,7 @@ public class AuthServiceImpl implements AuthService {
         if (id.equals(requestUserId)) {
             throw new BusinessException("No puedes eliminarte a ti mismo");
         }
+        assertCanManageUser(requestUserId, id);
         deleteUser(id);
     }
 

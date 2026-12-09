@@ -21,6 +21,8 @@ public interface AuthService {
 
     void activateUser(Long id);
 
+    void activateUser(Long id, Long requestUserId);
+
     void deleteUser(Long id);
 
     void deleteUser(Long id, Long requestUserId);

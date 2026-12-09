@@ -34,7 +34,8 @@ public class RoleController {
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN') or hasRole('MANAGER')")
     public ResponseEntity<RoleResponse> getRoleById(@PathVariable Long id) {
-        return ResponseEntity.ok(roleService.getRoleById(id));
+        User user = currentUserService.getCurrentUser();
+        return ResponseEntity.ok(roleService.getRoleById(id, user.getId()));
     }
 
     @PostMapping

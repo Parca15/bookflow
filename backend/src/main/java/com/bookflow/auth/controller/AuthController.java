@@ -75,7 +75,8 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
     public void activateUser(@PathVariable Long id) {
-        authService.activateUser(id);
+        User user = currentUserService.getCurrentUser();
+        authService.activateUser(id, user.getId());
     }
 
     @DeleteMapping("/users/{id}")
