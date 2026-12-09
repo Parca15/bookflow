@@ -9,6 +9,7 @@ import com.bookflow.appointment.entity.AppointmentItem;
 import com.bookflow.appointment.entity.AppointmentStatus;
 import com.bookflow.appointment.mapper.AppointmentMapper;
 import com.bookflow.appointment.repository.AppointmentRepository;
+import com.bookflow.payment.repository.PaymentRepository;
 import com.bookflow.appointment.dto.request.UpdateAppointmentRequest;
 import com.bookflow.appointment.service.impl.AppointmentServiceImpl;
 import com.bookflow.appointment.service.support.AppointmentCouponHandler;
@@ -72,6 +73,7 @@ class AppointmentServiceImplTest {
     @Mock private CatalogRepository catalogRepository;
     @Mock private ScheduleRepository scheduleRepository;
     @Mock private PromotionService promotionService;
+    @Mock private PaymentRepository paymentRepository;
 
     private AppointmentServiceImpl appointmentService;
 
@@ -94,7 +96,7 @@ class AppointmentServiceImplTest {
             validator,
             new AppointmentItemFactory(lookup, validator),
             new AppointmentCouponHandler(promotionService),
-            new AppointmentResponseBuilder(appointmentMapper));
+            new AppointmentResponseBuilder(appointmentMapper, paymentRepository));
 
         company = new Company();
         company.setId(COMPANY_ID);

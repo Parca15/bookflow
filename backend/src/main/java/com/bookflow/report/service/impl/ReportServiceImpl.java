@@ -16,7 +16,6 @@ import com.bookflow.report.service.ReportService;
 import com.bookflow.cash.entity.CashRegister;
 import com.bookflow.cash.entity.CashRegisterStatus;
 import com.bookflow.cash.repository.CashRegisterRepository;
-import com.bookflow.client.repository.ClientRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +36,6 @@ public class ReportServiceImpl implements ReportService {
     private final PaymentRepository paymentRepository;
     private final ExpenseRepository expenseRepository;
     private final CashRegisterRepository cashRegisterRepository;
-    private final ClientRepository clientRepository;
 
     @Override
     public DailyReportResponse getDailyReport(Long companyId, LocalDate date) {
@@ -98,7 +96,7 @@ public class ReportServiceImpl implements ReportService {
         fillPaymentStats(response, allPayments);
         fillExpenseStats(response, allExpenses);
         calculateNetResult(response);
-        fillDailyBreakdown(response, companyId, startDate, endDate, appointments);
+        fillDailyBreakdown(response, startDate, endDate, appointments, allExpenses);
         fillTopServicesMonthly(response, appointments);
 
         return response;
@@ -232,10 +230,10 @@ public class ReportServiceImpl implements ReportService {
 
     private void fillDailyBreakdown(
         MonthlyReportResponse r,
-        Long companyId,
         LocalDate start,
         LocalDate end,
-        List<Appointment> allMonthAppointments
+        List<Appointment> allMonthAppointments,
+        List<Expense> monthExpenses
     ) {
         // Group appointments by day in memory (avoids N+1)
         Map<LocalDate, List<Appointment>> appointmentsByDay =
@@ -250,6 +248,13 @@ public class ReportServiceImpl implements ReportService {
                 ? Map.of()
                 : paymentRepository.findAllByAppointmentIdIn(allAptIds).stream()
                     .collect(Collectors.groupingBy(p -> p.getAppointment().getId()));
+
+        Map<LocalDate, BigDecimal> expensesByDay = monthExpenses.stream()
+            .filter(e -> e.getExpenseDate() != null)
+            .collect(Collectors.groupingBy(
+                e -> e.getExpenseDate().toLocalDate(),
+                Collectors.reducing(BigDecimal.ZERO, Expense::getAmount, BigDecimal::add)
+            ));
 
         List<MonthlyReportResponse.DailySummary> breakdown = new ArrayList<>();
         LocalDate current = start;
@@ -266,11 +271,8 @@ public class ReportServiceImpl implements ReportService {
                 .map(Payment::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-            BigDecimal dayExp = dayAppointments.stream()
-                .flatMap(a -> paymentsByAppointment
-                    .getOrDefault(a.getId(), List.of()).stream())
-                .map(Payment::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            // Antes se sumaban otra vez los pagos; ahora son los gastos de ese día.
+            BigDecimal dayExp = expensesByDay.getOrDefault(day, BigDecimal.ZERO);
 
             MonthlyReportResponse.DailySummary s = new MonthlyReportResponse.DailySummary();
             s.setDay(day.getDayOfMonth());
@@ -285,12 +287,6 @@ public class ReportServiceImpl implements ReportService {
     }
 
     // ─── Utilities ────────────────────────────────────────────
-
-    private List<Payment> findPaymentsForAppointments(List<Appointment> appointments) {
-        List<Long> ids = appointments.stream().map(Appointment::getId).toList();
-        if (ids.isEmpty()) return List.of();
-        return paymentRepository.findAllByAppointmentIdIn(ids);
-    }
 
     private BigDecimal sumByMethod(List<Payment> payments, PaymentMethod method) {
         return payments.stream()
@@ -324,9 +320,10 @@ public class ReportServiceImpl implements ReportService {
         List<Appointment> todayApts = appointmentRepository
             .findAllByCompanyIdAndAppointmentDate(companyId, today);
 
-        // 1 query for month's appointments (for calendar heatmap + monthly stats)
-        List<Appointment> monthApts = appointmentRepository
-            .findAllByCompanyIdAndAppointmentDateBetween(companyId, monthStart, monthEnd);
+        // Conteo de citas del mes por día y estado (para el mapa de calor y el resumen
+        // mensual) sin cargar cada cita con sus servicios.
+        List<Object[]> monthCounts = appointmentRepository
+            .countByDateAndStatus(companyId, monthStart, monthEnd);
 
         // Pagos por FECHA de pago (no por fecha de cita) - refleja los cobros reales
         LocalDateTime todayStart = today.atStartOfDay();
@@ -350,10 +347,6 @@ public class ReportServiceImpl implements ReportService {
             .filter(e -> e.getExpenseDate().toLocalDate().equals(today))
             .toList();
 
-        // 1 query for client names
-        Map<Long, String> clientMap = new java.util.HashMap<>();
-        clientRepository.findAllByCompanyIdAndStatus(companyId, com.bookflow.client.entity.ClientStatus.ACTIVE)
-            .forEach(c -> clientMap.put(c.getId(), (c.getFirstName() != null ? c.getFirstName() : "") + " " + (c.getLastName() != null ? c.getLastName() : "")));
 
         // 1 query for cash register
         CashRegister cashReg = cashRegisterRepository
@@ -409,8 +402,7 @@ public class ReportServiceImpl implements ReportService {
         }).map(apt -> {
             DashboardSummaryResponse.TodayAppointment t = new DashboardSummaryResponse.TodayAppointment();
             t.setId(apt.getId());
-            Long clientId = apt.getClient() != null ? apt.getClient().getId() : null;
-            t.setClientName(clientMap.getOrDefault(clientId, "Cliente #" + clientId));
+            t.setClientName(clientName(apt));
             t.setStartTime(apt.getStartTime() != null ? apt.getStartTime().toString() : "");
             t.setEndTime(apt.getEndTime() != null ? apt.getEndTime().toString() : "");
             t.setStatus(apt.getStatus().name());
@@ -426,8 +418,7 @@ public class ReportServiceImpl implements ReportService {
             return sb.compareTo(sa);
         }).limit(5).map(apt -> {
             DashboardSummaryResponse.RecentAppointment ra = new DashboardSummaryResponse.RecentAppointment();
-            Long clientId = apt.getClient() != null ? apt.getClient().getId() : null;
-            ra.setClientName(clientMap.getOrDefault(clientId, "Cliente #" + clientId));
+            ra.setClientName(clientName(apt));
             ra.setTime(apt.getStartTime() != null ? apt.getStartTime().toString() : "");
             ra.setStatus(apt.getStatus().name());
             return ra;
@@ -435,20 +426,27 @@ public class ReportServiceImpl implements ReportService {
 
         // Appointment counts by date (calendar heatmap)
         java.util.Map<String, Integer> counts = new java.util.HashMap<>();
-        monthApts.forEach(a -> {
-            if (a.getAppointmentDate() != null) {
-                counts.merge(a.getAppointmentDate().toString(), 1, Integer::sum);
+        java.util.Map<AppointmentStatus, Integer> monthByStatus = new java.util.EnumMap<>(AppointmentStatus.class);
+        int monthTotal = 0;
+        for (Object[] row : monthCounts) {
+            LocalDate day = (LocalDate) row[0];
+            AppointmentStatus status = (AppointmentStatus) row[1];
+            int n = ((Number) row[2]).intValue();
+            if (day != null) {
+                counts.merge(day.toString(), n, Integer::sum);
             }
-        });
+            monthByStatus.merge(status, n, Integer::sum);
+            monthTotal += n;
+        }
         r.setAppointmentCountsByDate(counts);
 
         // Monthly summary
         r.setMonthlyPayments(sumAll(monthPayments));
         r.setMonthlyExpenses(monthExpenses.stream().map(Expense::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add));
         r.setMonthlyNetResult(r.getMonthlyPayments().subtract(r.getMonthlyExpenses()));
-        r.setMonthlyTotalAppointments(monthApts.size());
-        r.setMonthlyCompletedAppointments(countByStatus(monthApts, AppointmentStatus.COMPLETED));
-        r.setMonthlyCancelledAppointments(countByStatus(monthApts, AppointmentStatus.CANCELLED));
+        r.setMonthlyTotalAppointments(monthTotal);
+        r.setMonthlyCompletedAppointments(monthByStatus.getOrDefault(AppointmentStatus.COMPLETED, 0));
+        r.setMonthlyCancelledAppointments(monthByStatus.getOrDefault(AppointmentStatus.CANCELLED, 0));
 
         // Cash register
         if (cashReg != null) {
@@ -489,6 +487,17 @@ public class ReportServiceImpl implements ReportService {
         }
 
         return r;
+    }
+
+    /** Nombre del cliente de la cita; los clientes se cargan en lote (default_batch_fetch_size). */
+    private String clientName(Appointment apt) {
+        if (apt.getClient() == null) {
+            return "Cliente";
+        }
+        String first = apt.getClient().getFirstName() != null ? apt.getClient().getFirstName() : "";
+        String last = apt.getClient().getLastName() != null ? apt.getClient().getLastName() : "";
+        String name = (first + " " + last).trim();
+        return name.isEmpty() ? "Cliente #" + apt.getClient().getId() : name;
     }
 
     private BigDecimal toBigDecimal(List<Object[]> rows, PaymentMethod method) {

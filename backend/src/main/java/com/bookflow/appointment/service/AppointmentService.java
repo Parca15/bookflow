@@ -34,6 +34,13 @@ public interface AppointmentService {
         LocalDate appointmentDate
     );
 
+    /** Citas de la empresa entre dos fechas (incluidas), ordenadas por fecha y hora. */
+    List<AppointmentResponse> findAllByCompanyAndDateRange(
+        Long companyId,
+        LocalDate from,
+        LocalDate to
+    );
+
     AppointmentResponse update(
         Long companyId,
         Long id,

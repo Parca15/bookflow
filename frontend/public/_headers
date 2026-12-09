@@ -1,0 +1,4 @@
+# Cloudflare: los archivos de /assets llevan un hash en el nombre, así que nunca
+# cambian. El navegador los guarda un año y no vuelve a preguntar por ellos.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

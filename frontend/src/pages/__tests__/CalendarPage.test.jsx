@@ -19,7 +19,7 @@ vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() 
 vi.mock('../../components/InvoicePDF', () => ({ default: () => <div>Factura abierta</div> }))
 vi.mock('../../services/appointmentService', () => ({
   appointmentService: {
-    getAll: vi.fn(), getById: vi.fn(), create: vi.fn(), complete: vi.fn(), cancel: vi.fn(),
+    getAll: vi.fn(), getRange: vi.fn(), getById: vi.fn(), create: vi.fn(), complete: vi.fn(), cancel: vi.fn(),
     applyCoupon: vi.fn(), removeCoupon: vi.fn(),
   },
 }))
@@ -35,11 +35,11 @@ vi.mock('../../services/paymentService', () => ({
 const today = toLocalISODate()
 const appointment = {
   id: 42, clientId: 1, employeeId: 5, status: 'SCHEDULED', appointmentDate: today,
-  startTime: '10:00:00', totalPrice: 100000, services: [{ catalogName: 'Corte' }],
+  startTime: '10:00:00', totalPrice: 100000, totalPaid: 0, balance: 100000, services: [{ catalogName: 'Corte' }],
 }
 
 const setupData = ({ appointments = [appointment], cashOpen = { id: 1, status: 'OPEN' }, clients, employees, catalog } = {}) => {
-  appointmentService.getAll.mockResolvedValue({ data: appointments })
+  appointmentService.getRange.mockResolvedValue({ data: appointments })
   clientService.getAll.mockResolvedValue({ data: clients ?? [{ id: 1, fullName: 'Laura Gómez' }] })
   employeeService.getAll.mockResolvedValue({
     data: employees ?? [
@@ -77,8 +77,19 @@ describe('CalendarPage', () => {
     setupData()
     await renderPage()
     expect(screen.getByText('Laura Gómez')).toBeInTheDocument()
-    expect(appointmentService.getAll).toHaveBeenCalledWith(3)
-    expect(paymentService.getBalance).toHaveBeenCalledWith(3, 42)
+    // Solo pide las citas del mes visible y no pide el saldo cita por cita
+    expect(appointmentService.getAll).not.toHaveBeenCalled()
+    const [companyId, from, to] = appointmentService.getRange.mock.calls[0]
+    expect(companyId).toBe(3)
+    expect(from <= today && today <= to).toBe(true)
+    expect(paymentService.getBalance).not.toHaveBeenCalled()
+  })
+
+  it('falls back to asking each balance when the server does not send it', async () => {
+    const { balance, totalPaid, ...legacy } = appointment
+    setupData({ appointments: [legacy] })
+    await renderPage()
+    await waitFor(() => expect(paymentService.getBalance).toHaveBeenCalledWith(3, 42))
   })
 
   it('creates an appointment with only active employees and services', async () => {
@@ -103,7 +114,7 @@ describe('CalendarPage', () => {
     }))
     expect(toast.success).toHaveBeenCalledWith('Cita creada')
     await waitFor(() => expect(screen.queryByRole('button', { name: /Crear cita/ })).not.toBeInTheDocument())
-    expect(appointmentService.getAll).toHaveBeenCalledTimes(2)
+    expect(appointmentService.getRange).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the form open and shows the server error when creation fails', async () => {

@@ -43,4 +43,10 @@ public class AppointmentResponse {
     private BigDecimal couponDiscountAmount;
 
     private LocalDateTime couponAppliedAt;
+
+    /** Total pagado hasta ahora (0 si la cita está cancelada). */
+    private BigDecimal totalPaid;
+
+    /** Lo que falta por pagar: total con descuento menos lo pagado. */
+    private BigDecimal balance;
 }

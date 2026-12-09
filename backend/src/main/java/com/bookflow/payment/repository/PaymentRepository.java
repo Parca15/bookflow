@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,6 +35,22 @@ public interface PaymentRepository
     """)
     BigDecimal calculateTotalByAppointmentId(
         @Param("appointmentId") Long appointmentId
+    );
+
+    /**
+     * Total pagado por cada cita de la lista, en una sola consulta.
+     * Igual que {@link #calculateTotalByAppointmentId}: las citas canceladas no suman.
+     * Cada fila es [appointmentId (Long), total (BigDecimal)].
+     */
+    @Query("""
+        SELECT p.appointment.id, COALESCE(SUM(p.amount), 0)
+        FROM Payment p
+        WHERE p.appointment.id IN :appointmentIds
+        AND p.appointment.status <> com.bookflow.appointment.entity.AppointmentStatus.CANCELLED
+        GROUP BY p.appointment.id
+    """)
+    List<Object[]> sumAmountsByAppointmentIds(
+        @Param("appointmentIds") Collection<Long> appointmentIds
     );
 
     List<Payment> findAllByCashRegisterId(
@@ -84,5 +101,21 @@ public interface PaymentRepository
     """)
     List<Object[]> sumAmountsByMethodForCashRegister(
         @Param("cashRegisterId") Long cashRegisterId
+    );
+
+    /** Igual que {@link #sumAmountsByMethodForCashRegister} pero para varias cajas: [cashRegisterId, método, total]. */
+    @Query("""
+        SELECT p.cashRegister.id, p.paymentMethod, COALESCE(SUM(p.amount), 0)
+        FROM Payment p
+        WHERE p.cashRegister.id IN :cashRegisterIds
+        AND p.appointment.status <> com.bookflow.appointment.entity.AppointmentStatus.CANCELLED
+        GROUP BY p.cashRegister.id, p.paymentMethod
+    """)
+    List<Object[]> sumAmountsByMethodForCashRegisters(
+        @Param("cashRegisterIds") Collection<Long> cashRegisterIds
+    );
+
+    List<Payment> findAllByCashRegisterIdIn(
+        Collection<Long> cashRegisterIds
     );
 }

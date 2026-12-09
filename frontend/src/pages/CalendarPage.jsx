@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { appointmentService } from '../services/appointmentService'
@@ -67,34 +67,63 @@ export default function CalendarPage() {
 
   const [paidAppointments, setPaidAppointments] = useState(new Set())
 
-  useEffect(() => { loadData() }, [])
+  const monthStart = startOfMonth(currentDate)
+  const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 })
+  const gridEnd = endOfWeek(endOfMonth(currentDate), { weekStartsOn: 1 })
+  const rangeFrom = format(gridStart, 'yyyy-MM-dd')
+  const rangeTo = format(gridEnd, 'yyyy-MM-dd')
 
-  const loadData = async () => {
+  // Datos que no dependen del mes: se piden una sola vez.
+  useEffect(() => { loadReferenceData() }, [])
+  // Citas: solo las del mes visible (incluye los días de otros meses que se ven en la grilla).
+  useEffect(() => { loadAppointments() }, [rangeFrom, rangeTo])
+
+  // Si se cambia de mes rápido, solo cuenta la última respuesta.
+  const latestRequest = useRef(0)
+
+  const loadAppointments = async () => {
+    const requestId = ++latestRequest.current
     try {
-      const [aptRes, clientRes, empRes, catRes, compRes, cashRes] = await Promise.allSettled([
-        appointmentService.getAll(user.companyId),
+      const res = await appointmentService.getRange(user.companyId, rangeFrom, rangeTo)
+      const aptList = res.data || []
+      const paidSet = await findPaidAppointments(aptList)
+      if (requestId !== latestRequest.current) return
+      setAppointments(aptList)
+      setPaidAppointments(paidSet)
+    } catch (e) {
+      if (requestId === latestRequest.current) toast.error('Error al cargar las citas')
+    } finally {
+      if (requestId === latestRequest.current) setLoading(false)
+    }
+  }
+
+  // El backend ya trae el saldo de cada cita; antes se pedía el saldo cita por cita.
+  // Si un backend viejo no lo manda, se cae al cálculo anterior.
+  const findPaidAppointments = async (aptList) => {
+    const payable = aptList.filter((a) => a.status !== 'CANCELLED' && (a.totalPrice || 0) > 0)
+    const paidSet = new Set()
+    if (payable.every((a) => a.balance !== undefined && a.balance !== null)) {
+      payable.forEach((a) => { if (a.balance <= 0) paidSet.add(a.id) })
+      return paidSet
+    }
+    await Promise.all(payable.map(async (a) => {
+      try {
+        const balRes = await paymentService.getBalance(user.companyId, a.id)
+        if ((balRes.data ?? 0) <= 0) paidSet.add(a.id)
+      } catch {}
+    }))
+    return paidSet
+  }
+
+  const loadReferenceData = async () => {
+    try {
+      const [clientRes, empRes, catRes, compRes, cashRes] = await Promise.allSettled([
         clientService.getAll(user.companyId),
         employeeService.getAll(user.companyId),
         catalogService.getAll(user.companyId),
         companyService.getById(user.companyId),
         cashService.getOpen(user.companyId),
       ])
-      if (aptRes.status === 'fulfilled') {
-        const aptList = aptRes.value.data || []
-        setAppointments(aptList)
-        const paidSet = new Set()
-        await Promise.all(
-          aptList
-            .filter((a) => a.status !== 'CANCELLED' && (a.totalPrice || 0) > 0)
-            .map(async (a) => {
-              try {
-                const balRes = await paymentService.getBalance(user.companyId, a.id)
-                if ((balRes.data ?? 0) <= 0) paidSet.add(a.id)
-              } catch {}
-            })
-        )
-        setPaidAppointments(paidSet)
-      }
       if (clientRes.status === 'fulfilled') {
         const list = clientRes.value.data || []
         setClients(list)
@@ -114,14 +143,9 @@ export default function CalendarPage() {
       if (cashRes.status === 'fulfilled') setCashOpen(cashRes.value.data)
     } catch (e) {
       toast.error('Error al cargar datos')
-    } finally {
-      setLoading(false)
     }
   }
 
-  const monthStart = startOfMonth(currentDate)
-  const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 })
-  const gridEnd = endOfWeek(endOfMonth(currentDate), { weekStartsOn: 1 })
   const calendarDays = eachDayOfInterval({ start: gridStart, end: gridEnd })
 
   const getAppointmentsForDate = (date) => {
@@ -171,7 +195,7 @@ export default function CalendarPage() {
       await appointmentService.create(user.companyId, buildAppointmentPayload(createForm))
       toast.success('Cita creada')
       setShowCreateForm(false)
-      loadData()
+      loadAppointments()
     } catch (err) {
       toast.error(err.response?.data?.message || 'Error al crear la cita')
     } finally { setSavingCreate(false) }
@@ -207,7 +231,7 @@ export default function CalendarPage() {
       const res = await appointmentService.applyCoupon(user.companyId, selectedAppointment.id, code)
       setSelectedAppointment(res.data)
       toast.success('Cupón aplicado')
-      await loadData()
+      await loadAppointments()
     } catch (e) {
       toast.error(e.response?.data?.message || 'Error al aplicar el cupón')
     } finally { setSavingCoupon(false) }
@@ -220,7 +244,7 @@ export default function CalendarPage() {
       const res = await appointmentService.removeCoupon(user.companyId, selectedAppointment.id)
       setSelectedAppointment(res.data)
       toast.success('Cupón quitado')
-      await loadData()
+      await loadAppointments()
     } catch (e) {
       toast.error(e.response?.data?.message || 'Error al quitar el cupón')
     } finally { setSavingCoupon(false) }
@@ -256,7 +280,7 @@ export default function CalendarPage() {
     try {
       await action(user.companyId, apt.id)
       toast.success('Estado actualizado')
-      loadData()
+      loadAppointments()
       queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
       queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
     } catch (e) { toast.error('Error al actualizar estado') }
