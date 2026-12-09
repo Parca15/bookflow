@@ -172,10 +172,13 @@ jobs:
           prune() {
             local prefix=$1 days=$2 cutoff
             cutoff=$(date -u -d "-$days days" +%Y-%m-%d)
+            # `aws s3 ls` sale con código 1 cuando el prefijo está vacío (p. ej. monthly/
+            # antes del primer día 1), así que un listado vacío no es un error.
+            listing=$(aws s3 ls --endpoint-url "$S3_ENDPOINT" "s3://$S3_BUCKET/$prefix/" || true)
+            [ -z "$listing" ] && { echo "$prefix/: sin copias, nada que borrar"; return 0; }
             # Nunca borra la copia más reciente del prefijo, aunque sea vieja.
-            newest=$(aws s3 ls --endpoint-url "$S3_ENDPOINT" "s3://$S3_BUCKET/$prefix/" \
-              | awk '{print $4}' | grep '\.gpg$' | sort | tail -n 1 || true)
-            aws s3 ls --endpoint-url "$S3_ENDPOINT" "s3://$S3_BUCKET/$prefix/" \
+            newest=$(printf '%s\n' "$listing" | awk '{print $4}' | grep '\.gpg$' | sort | tail -n 1 || true)
+            printf '%s\n' "$listing" \
               | awk -v c="$cutoff" '$1 < c {print $4}' \
               | while read -r key; do
                   [ -z "$key" ] && continue
