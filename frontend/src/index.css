@@ -472,16 +472,40 @@
 .dark .btn-primary { background: #C95A2B; box-shadow: none; }
 .dark .btn-primary:hover { background: #B24C22; }
 
-/* Menú lateral siempre en carbón (en claro y en oscuro) */
+/* Menú lateral. El color sale de --sidebar-*; los textos y bordes de adentro usan
+   las mismas variables de la app, reasignadas para fondo oscuro. */
 .sidebar-ink {
-  background: #161412 !important;
-  border-color: #161412 !important;
-  color: #F5EFE6;
-  --apple-text: #F5EFE6;
-  --apple-secondary: #A8A096;
-  --apple-hover: #24201C;
-  --apple-border: #2B2724;
-  --c-brand-700: 239 162 126;
-  --c-amber-700: 252 211 77;
-  --c-emerald-700: 110 231 183;
+  --sidebar-bg: linear-gradient(180deg, #5B2615 0%, #46190D 100%);
+  --sidebar-panel: rgba(255, 255, 255, 0.07);
+  --sidebar-active: rgba(255, 255, 255, 0.12);
+  --sidebar-indicator: #F7B28C;
+  --sidebar-avatar-bg: #F7B28C;
+  --sidebar-avatar-fg: #46190D;
+  background: var(--sidebar-bg);
+  color: #FBEFE8;
+  --apple-text: #FBEFE8;
+  --apple-secondary: #D9B5A4;
+  --apple-hover: rgba(255, 255, 255, 0.07);
+  --apple-border: rgba(255, 255, 255, 0.1);
+  --c-emerald-400: 110 231 183;
+  --c-amber-400: 252 211 77;
 }
+.sidebar-panel { background: var(--sidebar-panel); }
+.sidebar-avatar { background: var(--sidebar-avatar-bg); color: var(--sidebar-avatar-fg); }
+.sidebar-link { color: var(--apple-secondary); }
+.sidebar-link:hover { color: var(--apple-text); background: var(--apple-hover); }
+.sidebar-link.is-active { color: var(--apple-text); background: var(--sidebar-active); }
+.sidebar-link.is-active::before {
+  content: '';
+  position: absolute;
+  left: -0.75rem;
+  top: 0.5rem;
+  bottom: 0.5rem;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--sidebar-indicator);
+}
+.dark .sidebar-ink {
+  --sidebar-bg: #1F1512;
+}
+.sidebar-ink .text-brand-500 { color: var(--sidebar-indicator); }

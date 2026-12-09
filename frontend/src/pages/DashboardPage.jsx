@@ -125,7 +125,7 @@ export default function DashboardPage() {
           <TeamTimeline appointments={agenda} employees={employeeList} clientNames={clientNames} />
         </section>
 
-        <section className="max-w-xl">
+        <section>
           <h2 className="font-display text-2xl mb-3">Cuentas del día</h2>
           <DayLedger day={d} pending={pending} />
           <Link to="/reports" className="mt-6 inline-flex items-center gap-1.5 text-sm text-brand-600 hover:underline">
