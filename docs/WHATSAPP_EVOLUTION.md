@@ -45,6 +45,10 @@ retención temporal que el banco libera en 3 a 5 días.
      **VM.Standard.E2.1.Micro** (AMD, 1 GB, también gratis).
    - Red: deja la VCN que crea por defecto con **IP pública** asignada.
    - **Add SSH keys → Generate a key pair** y descarga la llave privada.
+   - Atajo: en **Show advanced options → Management → Paste cloud-init script** pega
+     [`deploy/n8n/cloud-init.sh`](../deploy/n8n/cloud-init.sh) con sus 3 valores rellenos. La
+     VM se instala sola (Docker, puertos, `.env` con dominio sslip.io y `docker compose up -d`)
+     y te puedes saltar los pasos 4 y "Luego, en la VM". El log queda en `/var/log/bookflow-setup.log`.
 3. En la instancia: **Primary VNIC → Subnet → Security List → Add Ingress Rules**:
    origen `0.0.0.0/0`, TCP, puertos destino `80,443`.
 4. Entra por SSH (`ssh -i llave.key ubuntu@IP`) o con **Cloud Shell** de Oracle y ejecuta:
