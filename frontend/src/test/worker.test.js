@@ -25,7 +25,7 @@ describe('Worker de Cloudflare', () => {
     await proxyApi(request, { PROXY_SHARED_SECRET: 's3cret' })
 
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('https://bookflow-api-ki89.onrender.com/api/v1/auth/login?x=1')
+    expect(url).toBe('https://bookflow-api-ohio.onrender.com/api/v1/auth/login?x=1')
     expect(init.method).toBe('POST')
     expect(init.headers.get('X-Bookflow-Client-IP')).toBe('203.0.113.9')
     expect(init.headers.get('X-Bookflow-Proxy-Secret')).toBe('s3cret')

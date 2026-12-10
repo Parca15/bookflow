@@ -5,7 +5,7 @@
 | Servicio | URL |
 |----------|-----|
 | Frontend | https://bookflow.h6cy6knypg.workers.dev |
-| Backend | https://bookflow-api-ki89.onrender.com |
+| Backend | https://bookflow-api-ohio.onrender.com |
 | Database | Neon PostgreSQL (pooler) |
 
 ## Credenciales
@@ -96,7 +96,7 @@ SELECT rp.module FROM role_permissions rp WHERE rp.role_id = 2;
 
 | Variable | Valor |
 |----------|-------|
-| `API_ORIGIN` (variable del Worker, opcional) | `https://bookflow-api-ki89.onrender.com` |
+| `API_ORIGIN` (variable del Worker, opcional) | `https://bookflow-api-ohio.onrender.com` |
 | `PROXY_SHARED_SECRET` (secreto del Worker, opcional) | el mismo valor que en Render |
 
 El frontend ya no llama a Render directo: el Worker (`frontend/worker/index.js`,
