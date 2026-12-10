@@ -3,6 +3,7 @@ package com.bookflow.payment.service.impl;
 import com.bookflow.appointment.entity.Appointment;
 import com.bookflow.appointment.entity.AppointmentStatus;
 import com.bookflow.appointment.repository.AppointmentRepository;
+import com.bookflow.appointment.service.support.AppointmentTiming;
 import com.bookflow.cash.entity.CashRegister;
 import com.bookflow.cash.entity.CashRegisterStatus;
 import com.bookflow.cash.repository.CashRegisterRepository;
@@ -125,6 +126,17 @@ public class PaymentServiceImpl
 
         payment =
             paymentRepository.save(payment);
+
+        // Pagada por completo y con la hora de inicio ya cumplida: la cita queda
+        // completada sin tener que pulsar "Completar". Si se paga por adelantado,
+        // sigue programada (y recibe sus recordatorios) hasta su hora.
+        if (
+            appointment.getStatus() == AppointmentStatus.SCHEDULED
+                && newTotal.compareTo(totalAfterCoupon) >= 0
+                && AppointmentTiming.hasStarted(appointment, LocalDateTime.now())
+        ) {
+            appointment.setStatus(AppointmentStatus.COMPLETED);
+        }
 
         return paymentMapper.toResponse(payment);
     }

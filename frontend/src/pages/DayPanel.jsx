@@ -1,7 +1,7 @@
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { CalendarDays, Plus, Clock, CheckCircle, XCircle, DollarSign, CreditCard, FileText, Ticket } from 'lucide-react'
-import { fmt, statusColors, statusLabels } from './calendarHelpers'
+import { fmt, statusColors, statusLabels, hasStarted, hasPayments } from './calendarHelpers'
 import { serviceName } from '../utils/format'
 import { useNavigate } from 'react-router-dom'
 import DepositPendingBadge from '../components/DepositPendingBadge'
@@ -15,12 +15,9 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
   // Cancelar una cita no se puede deshacer desde aquí: pedimos confirmación
   const handleCancelClick = async (apt) => {
     const who = clientMap[apt.clientId] || `Cliente #${apt.clientId}`
-    // Cancelar una cita anula sus pagos: dejan de sumar en la caja y en los reportes.
-    const voidsPayment = apt.status === 'COMPLETED' || paidAppointments.has(apt.id)
     const ok = await confirm({
       title: 'Cancelar cita',
-      message: `¿Cancelar la cita de ${who} a las ${apt.startTime?.slice(0, 5)}?`
-        + (voidsPayment ? ' Los pagos de esta cita se anularán y dejarán de contar en la caja y en los reportes.' : ''),
+      message: `¿Cancelar la cita de ${who} a las ${apt.startTime?.slice(0, 5)}?`,
       confirmText: 'Sí, cancelar cita',
       danger: true,
     })
@@ -73,6 +70,11 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                 const isCancelled = apt.status === 'CANCELLED'
                 const isFullyPaid = paidAppointments.has(apt.id)
                 const canPay = !isCancelled && !isFullyPaid && (apt.totalPrice || 0) > 0
+                const withMoney = hasPayments(apt, paidAppointments)
+                // "Completar" solo desde la hora de la cita (al crearla no tiene sentido) y
+                // "Cancelar" solo si no hay dinero recibido. Al pagar todo se completa sola.
+                const showComplete = apt.status === 'SCHEDULED' && hasStarted(apt)
+                const showCancel = (apt.status === 'SCHEDULED' || apt.status === 'COMPLETED') && !withMoney
                 return (
                   <div
                     key={apt.id}
@@ -107,32 +109,28 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                     )}
                     <p className="text-sm font-semibold text-emerald-600 mt-1">{fmt(apt.totalPrice)}</p>
 
-                    {apt.status === 'SCHEDULED' && (
+                    {(showComplete || showCancel) && (
                       <div className="flex gap-1 mt-2">
-                        <button
-                          onClick={() => onStatusChange(apt, appointmentService.complete)}
-                          className="flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-sm font-medium bg-emerald-500/20 text-emerald-600 hover:bg-emerald-500/30 transition-colors"
-                        >
-                          <CheckCircle className="w-4 h-4" />Completar
-                        </button>
-                        <button
-                          onClick={() => handleCancelClick(apt)}
-                          className="flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-sm font-medium bg-red-500/20 text-red-600 hover:bg-red-500/30 transition-colors"
-                        >
-                          <XCircle className="w-4 h-4" />Cancelar
-                        </button>
+                        {showComplete && (
+                          <button
+                            onClick={() => onStatusChange(apt, appointmentService.complete)}
+                            className="flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-sm font-medium bg-emerald-500/20 text-emerald-600 hover:bg-emerald-500/30 transition-colors"
+                          >
+                            <CheckCircle className="w-4 h-4" />Completar
+                          </button>
+                        )}
+                        {showCancel && (
+                          <button
+                            onClick={() => handleCancelClick(apt)}
+                            className="flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-sm font-medium bg-red-500/20 text-red-600 hover:bg-red-500/30 transition-colors"
+                          >
+                            <XCircle className="w-4 h-4" />Cancelar
+                          </button>
+                        )}
                       </div>
                     )}
-
-                    {apt.status === 'COMPLETED' && (
-                      <div className="flex gap-1 mt-2">
-                        <button
-                          onClick={() => handleCancelClick(apt)}
-                          className="flex-1 flex items-center justify-center gap-1 px-2 py-2 rounded-lg text-sm font-medium bg-red-500/20 text-red-600 hover:bg-red-500/30 transition-colors"
-                        >
-                          <XCircle className="w-4 h-4" />Cancelar
-                        </button>
-                      </div>
+                    {!isCancelled && withMoney && (
+                      <p className="text-xs text-apple-secondary mt-1">Tiene pagos o abonos: ya no se puede cancelar.</p>
                     )}
 
                     {canPay && (

@@ -14,6 +14,7 @@ import com.bookflow.appointment.service.support.AppointmentCouponHandler;
 import com.bookflow.appointment.service.support.AppointmentItemFactory;
 import com.bookflow.appointment.service.support.AppointmentLookup;
 import com.bookflow.appointment.service.support.AppointmentResponseBuilder;
+import com.bookflow.appointment.service.support.AppointmentTiming;
 import com.bookflow.appointment.service.support.AppointmentValidator;
 import com.bookflow.client.entity.Client;
 import com.bookflow.company.entity.Company;
@@ -28,7 +29,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.List;
@@ -44,6 +47,9 @@ import java.util.Set;
 @RequiredArgsConstructor
 @Transactional
 public class AppointmentServiceImpl implements AppointmentService {
+
+    public static final String CANNOT_CANCEL_PAID =
+        "No se puede cancelar una cita que ya tiene pagos o abonos registrados.";
 
     private final AppointmentRepository appointmentRepository;
     private final AppointmentLookup lookup;
@@ -297,6 +303,13 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         validator.validateStatus(appointment, AppointmentStatus.SCHEDULED);
 
+        // Una cita no se completa antes de empezar (al crearla no tiene sentido).
+        if (!AppointmentTiming.hasStarted(appointment, LocalDateTime.now())) {
+            throw new IllegalArgumentException(
+                "La cita todavía no ha empezado: se puede completar desde su hora de inicio."
+            );
+        }
+
         appointment.setStatus(AppointmentStatus.COMPLETED);
     }
 
@@ -309,6 +322,13 @@ public class AppointmentServiceImpl implements AppointmentService {
             AppointmentStatus.SCHEDULED,
             AppointmentStatus.COMPLETED
         );
+
+        // Con dinero recibido (pago o abono) la cita ya no se cancela: se perdería
+        // el registro de ese dinero en la caja y en los reportes.
+        BigDecimal paid = paymentService.calculateTotalPaid(companyId, id);
+        if (paid != null && paid.signum() > 0) {
+            throw new IllegalArgumentException(CANNOT_CANCEL_PAID);
+        }
 
         appointment.setStatus(AppointmentStatus.CANCELLED);
     }

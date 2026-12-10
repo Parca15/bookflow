@@ -11,6 +11,7 @@ import com.bookflow.appointment.entity.AppointmentSource;
 import com.bookflow.appointment.entity.AppointmentStatus;
 import com.bookflow.appointment.repository.AppointmentRepository;
 import com.bookflow.appointment.service.AppointmentService;
+import com.bookflow.appointment.service.impl.AppointmentServiceImpl;
 import com.bookflow.automation.config.AutomationProperties;
 import com.bookflow.automation.dto.IntegrationDtos.*;
 import com.bookflow.automation.repository.AutomationAppointmentRepository;
@@ -234,7 +235,16 @@ public class IntegrationApiService {
         }
 
         selfServiceCancellations.mark(appointmentId);
-        appointmentService.cancel(companyId, appointmentId);
+        try {
+            appointmentService.cancel(companyId, appointmentId);
+        } catch (IllegalArgumentException e) {
+            if (AppointmentServiceImpl.CANNOT_CANCEL_PAID.equals(e.getMessage())) {
+                throw new IllegalArgumentException(
+                    "ya tiene un pago o abono registrado. Escríbele al negocio para revisarla."
+                );
+            }
+            throw e;
+        }
     }
 
     // ----------------------------------------------------------------------
