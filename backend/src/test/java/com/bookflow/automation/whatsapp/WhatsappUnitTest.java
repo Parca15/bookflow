@@ -86,6 +86,36 @@ class WhatsappUnitTest {
     }
 
     @Test
+    void anyFirstMessageReachesTheBotEvenWithoutText() throws Exception {
+        String audio = """
+            {"instance":"i","data":{"key":{"remoteJid":"573001112233@s.whatsapp.net","fromMe":false},
+             "message":{"audioMessage":{"seconds":4},"messageContextInfo":{}}}}""";
+        String sticker = """
+            {"instance":"i","data":{"key":{"remoteJid":"573001112233@s.whatsapp.net","fromMe":false},
+             "message":{"stickerMessage":{}}}}""";
+        String video = """
+            {"instance":"i","data":{"key":{"remoteJid":"573001112233@s.whatsapp.net","fromMe":false},
+             "message":{"videoMessage":{"caption":"precio?"}}}}""";
+
+        assertThat(EvolutionWebhookParser.message(json(audio), now)).map(InboundMessage::text).contains("");
+        assertThat(EvolutionWebhookParser.message(json(sticker), now)).map(InboundMessage::text).contains("");
+        assertThat(EvolutionWebhookParser.message(json(video), now)).map(InboundMessage::text).contains("precio?");
+    }
+
+    @Test
+    void reactionsDeletesAndEditsAreNotAnswered() throws Exception {
+        String reaction = """
+            {"instance":"i","data":{"key":{"remoteJid":"573001112233@s.whatsapp.net","fromMe":false},
+             "message":{"reactionMessage":{"text":"👍"}}}}""";
+        String deleted = """
+            {"instance":"i","data":{"key":{"remoteJid":"573001112233@s.whatsapp.net","fromMe":false},
+             "message":{"protocolMessage":{"type":0},"messageContextInfo":{}}}}""";
+
+        assertThat(EvolutionWebhookParser.message(json(reaction), now)).isEmpty();
+        assertThat(EvolutionWebhookParser.message(json(deleted), now)).isEmpty();
+    }
+
+    @Test
     void lidWithoutRealNumberIsIgnored() throws Exception {
         JsonNode body = json("""
             {"instance":"i","data":{"key":{"remoteJid":"12345678901234@lid","fromMe":false},
