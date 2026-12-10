@@ -12,6 +12,9 @@ export const settingsService = {
   whatsappStatus: () => api.get('/api/v1/settings/whatsapp/status'),
   disconnectWhatsapp: () => api.post('/api/v1/settings/whatsapp/disconnect'),
   sendTest: (phone) => api.post('/api/v1/settings/whatsapp/test', { phone }),
+  // Chats de WhatsApp atendidos por una persona (el bot está en pausa)
+  getHandoffs: () => api.get('/api/v1/whatsapp/handoffs'),
+  releaseHandoff: (id) => api.post(`/api/v1/whatsapp/handoffs/${id}/release`),
 
   einvoiceStatus: () => api.get('/api/v1/settings/einvoice/status'),
   getEInvoice: () => api.get('/api/v1/settings/einvoice'),

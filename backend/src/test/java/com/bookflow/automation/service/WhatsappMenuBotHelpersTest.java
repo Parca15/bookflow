@@ -1,6 +1,7 @@
 package com.bookflow.automation.service;
 
 import com.bookflow.automation.dto.IntegrationDtos.ContextResponse;
+import com.bookflow.automation.dto.IntegrationDtos.EmployeeItem;
 import com.bookflow.automation.dto.IntegrationDtos.ServiceItem;
 import com.bookflow.automation.dto.IntegrationDtos.Slot;
 import org.junit.jupiter.api.Test;
@@ -41,6 +42,16 @@ class WhatsappMenuBotHelpersTest {
     }
 
     @Test
+    void employeeWithoutServicesOffersEverything() {
+        EmployeeItem all = new EmployeeItem(1L, "Ana", "Estilista", List.of());
+        EmployeeItem nails = new EmployeeItem(2L, "Carlos", "Manicurista", List.of(7L, 8L));
+
+        assertThat(all.offers(5L)).isTrue();
+        assertThat(nails.offers(7L)).isTrue();
+        assertThat(nails.offers(5L)).isFalse();
+    }
+
+    @Test
     void formatsHoursAndTruncates() {
         assertThat(WhatsappMenuBotService.hour(LocalTime.of(0, 5))).isEqualTo("12:05 a. m.");
         assertThat(WhatsappMenuBotService.hour(LocalTime.of(14, 0))).isEqualTo("2:00 p. m.");
@@ -50,7 +61,7 @@ class WhatsappMenuBotHelpersTest {
 
     private static ContextResponse context(String instructions) {
         return new ContextResponse(1L, "Barbería", "3001234567", "America/Bogota",
-            null, null, List.of(), List.of(), instructions);
+            null, null, List.of(), List.of(), instructions, null, null, null);
     }
 
     @Test
@@ -77,5 +88,31 @@ class WhatsappMenuBotHelpersTest {
             new ServiceItem(1L, "Tinte", new BigDecimal("80000"), 90, new BigDecimal("30000")))).isTrue();
         assertThat(WhatsappMenuBotService.hasDeposit(
             new ServiceItem(2L, "Corte", new BigDecimal("20000"), 30, null))).isFalse();
+    }
+
+    @Test
+    void detectsRequestsForAPerson() {
+        assertThat(WhatsappMenuBotService.asksForHuman("Quiero hablar con un asesor")).isTrue();
+        assertThat(WhatsappMenuBotService.asksForHuman("ASESORA por favor")).isTrue();
+        assertThat(WhatsappMenuBotService.asksForHuman("me pasas con una persona?")).isTrue();
+        assertThat(WhatsappMenuBotService.asksForHuman("puedo hablar con alguien")).isTrue();
+        assertThat(WhatsappMenuBotService.asksForHuman("hola")).isFalse();
+        assertThat(WhatsappMenuBotService.asksForHuman("personalizado")).isFalse();
+        assertThat(WhatsappMenuBotService.asksForHuman("")).isFalse();
+    }
+
+    @Test
+    void infoShowsAddressHoursContactAndPrices() {
+        ContextResponse ctx = new ContextResponse(1L, "Barbería Sol", "3001234567", "America/Bogota",
+            null, null,
+            List.of(new com.bookflow.automation.dto.IntegrationDtos.ServiceItem(
+                1L, "Corte", new java.math.BigDecimal("25000"), 30, null)),
+            List.of(), null, "Calle 1 #2-3", "Lunes a sábado 8 a. m. – 7 p. m.", "3109998877");
+
+        String info = WhatsappMenuBotService.infoText(ctx);
+
+        assertThat(info).contains("*Barbería Sol*").contains("📍 Calle 1 #2-3")
+            .contains("🕒 Lunes a sábado").contains("📞 3109998877")
+            .contains("• Corte · $").contains("25.000").contains("30 min");
     }
 }

@@ -30,7 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Orquesta el ciclo de vida de una cita. La búsqueda de entidades, las reglas
@@ -80,7 +83,8 @@ public class AppointmentServiceImpl implements AppointmentService {
             request.getAppointmentDate(),
             request.getStartTime(),
             request.getServices(),
-            null
+            null,
+            true
         );
 
         Appointment appointment = new Appointment();
@@ -236,6 +240,13 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         validator.validateAppointmentCanBeModified(appointment);
 
+        // Solo se revisa si el empleado hace esos servicios cuando cambian, para que
+        // una cita de antes se pueda seguir editando (por ejemplo, la hora o las notas).
+        Long currentEmployeeId = appointment.getEmployee() == null ? null : appointment.getEmployee().getId();
+        boolean checkServices =
+            !Objects.equals(currentEmployeeId, request.getEmployeeId())
+                || !catalogIdSet(appointment).equals(catalogIdSet(request.getServices()));
+
         Booking booking = validateBooking(
             companyId,
             request.getClientId(),
@@ -243,7 +254,8 @@ public class AppointmentServiceImpl implements AppointmentService {
             request.getAppointmentDate(),
             request.getStartTime(),
             request.getServices(),
-            id
+            id,
+            checkServices
         );
 
         applyBooking(appointment, booking, request.getNotes());
@@ -323,7 +335,8 @@ public class AppointmentServiceImpl implements AppointmentService {
         LocalDate date,
         LocalTime startTime,
         List<AppointmentServiceRequest> services,
-        Long appointmentId
+        Long appointmentId,
+        boolean checkServices
     ) {
         validator.validateAppointmentDate(date);
 
@@ -334,6 +347,9 @@ public class AppointmentServiceImpl implements AppointmentService {
         validator.validateEmployeeCompany(employee, companyId);
         validator.validateClientActive(client);
         validator.validateEmployeeActive(employee);
+        if (checkServices && services != null) {
+            validator.validateEmployeeOffersServices(employee, catalogIds(services));
+        }
 
         LocalTime endTime = itemFactory.calculateEndTime(companyId, services, startTime);
 
@@ -348,6 +364,22 @@ public class AppointmentServiceImpl implements AppointmentService {
         );
 
         return new Booking(client, employee, date, startTime, endTime);
+    }
+
+    private static List<Long> catalogIds(List<AppointmentServiceRequest> services) {
+        return services.stream().map(AppointmentServiceRequest::getCatalogId).toList();
+    }
+
+    private static Set<Long> catalogIdSet(List<AppointmentServiceRequest> services) {
+        return services == null ? Set.of() : new HashSet<>(catalogIds(services));
+    }
+
+    private static Set<Long> catalogIdSet(Appointment appointment) {
+        Set<Long> ids = new HashSet<>();
+        appointment.getServices().stream()
+            .filter(item -> item.getCatalog() != null)
+            .forEach(item -> ids.add(item.getCatalog().getId()));
+        return ids;
     }
 
     private void applyBooking(Appointment appointment, Booking booking, String notes) {

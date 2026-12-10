@@ -50,11 +50,12 @@ public class EvolutionWebhookController {
 
         String event = EvolutionWebhookParser.eventName(body);
         if (event.equals("messages.upsert")) {
-            EvolutionWebhookParser.message(body, Instant.now()).ifPresent(message -> {
+            EvolutionWebhookParser.message(body, Instant.now()).ifPresentOrElse(message -> {
                 if (message.messageId() == null || seen.add(message.instance() + ":" + message.messageId())) {
                     inbound.onMessage(message);
                 }
-            });
+            }, () -> EvolutionWebhookParser.agentMessage(body)
+                .ifPresent(agent -> inbound.onAgentMessage(agent.instance(), agent.phone())));
         } else if (event.equals("connection.update")) {
             String instance = body.path("instance").asText(null);
             if (instance != null) {

@@ -15,11 +15,13 @@ import com.bookflow.automation.dto.IntegrationDtos.ServiceItem;
 import com.bookflow.automation.dto.IntegrationDtos.Slot;
 import com.bookflow.automation.entity.WhatsappSession;
 import com.bookflow.automation.repository.WhatsappSessionRepository;
+import com.bookflow.automation.whatsapp.HumanHandoffRequested;
 import com.bookflow.common.exception.ResourceNotFoundException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +49,10 @@ import java.util.Set;
  *
  * Si quien escribe es un profesional de la empresa (su teléfono está en Empleados),
  * el menú le muestra sus propias citas de hoy, mañana o la semana.
+ *
+ * El cliente puede pedir hablar con una persona (opción del menú o escribiendo "asesor").
+ * Desde ahí el bot no le responde durante {@link #HANDOFF_HOURS} horas sin actividad,
+ * o hasta que escriba "menu" o el negocio lo devuelva al bot desde la app.
  */
 @Service
 @RequiredArgsConstructor
@@ -58,6 +64,7 @@ public class WhatsappMenuBotService {
     static final int MAX_ROWS = 10;
     static final int SLOTS_PER_PAGE = 9;
     static final int AGENDA_DAYS = 7;
+    static final int HANDOFF_HOURS = 12;
 
     private static final Locale ES = Locale.forLanguageTag("es-CO");
     private static final DateTimeFormatter DAY_TITLE = DateTimeFormatter.ofPattern("EEE d MMM", ES);
@@ -69,10 +76,18 @@ public class WhatsappMenuBotService {
     private final IntegrationApiService api;
     private final WhatsappSessionRepository sessionRepository;
     private final AutomationProperties properties;
-    private final ObjectMapper objectMapper;
+    private static final Set<String> BACK_TO_BOT_WORDS = Set.of("menu", "menú", "bot");
+    private static final Set<String> HUMAN_WORDS = Set.of(
+        "asesor", "asesora", "asesoria", "asesoría", "humano", "humana", "persona", "agente", "operador"
+    );
 
-    enum Step {
-        MENU, SERVICE, EMPLOYEE, DAY, TIME, NAME, CONFIRM, CANCEL_PICK, CANCEL_CONFIRM
+    private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher events;
+
+    public enum Step {
+        MENU, SERVICE, EMPLOYEE, DAY, TIME, NAME, CONFIRM, CANCEL_PICK, CANCEL_CONFIRM,
+        /** Atiende una persona del negocio: el bot no responde. */
+        HUMAN
     }
 
     /** Lo que el cliente va eligiendo. Se guarda como JSON en la sesión. */
@@ -99,23 +114,48 @@ public class WhatsappMenuBotService {
             .orElseGet(() -> newSession(companyId, phone));
 
         LocalDateTime now = LocalDateTime.now(properties.zoneId());
-        boolean expired = session.getUpdatedAt() == null
+        String text = request.text() == null ? "" : request.text().trim();
+        if (request.name() != null && !request.name().isBlank()) {
+            session.setContactName(truncate(request.name().trim(), 120));
+        }
+
+        boolean withHuman = Step.HUMAN.name().equals(session.getState());
+        if (withHuman && session.getUpdatedAt() != null
+            && session.getUpdatedAt().isAfter(now.minusHours(HANDOFF_HOURS))
+            && !BACK_TO_BOT_WORDS.contains(normalize(text))) {
+            // Una persona del negocio atiende este chat: el bot no responde.
+            session.setUpdatedAt(now);
+            sessionRepository.save(session);
+            return new ChatReply(List.of());
+        }
+
+        boolean expired = withHuman
+            || session.getUpdatedAt() == null
             || session.getUpdatedAt().isBefore(now.minusMinutes(SESSION_MINUTES));
 
         Draft draft = expired ? new Draft() : readDraft(session.getData());
         Step step = expired ? Step.MENU : Step.valueOf(session.getState());
 
-        String text = request.text() == null ? "" : request.text().trim();
         String choice = resolveChoice(request.selectionId(), text, draft);
 
         Conversation c = new Conversation(companyId, phone, request.name(), draft);
 
-        if (expired || RESET_WORDS.contains(normalize(text)) && request.selectionId() == null) {
+        if (step != Step.NAME && request.selectionId() == null && c.wantsHuman(text)) {
+            c.startHandoff();
+        } else if (expired || RESET_WORDS.contains(normalize(text)) && request.selectionId() == null) {
             c.showMenu(true);
         } else {
             c.handle(step, choice, text);
         }
 
+        if (c.next == Step.HUMAN) {
+            if (session.getHandoffAt() == null) {
+                session.setHandoffAt(now);
+            }
+            events.publishEvent(new HumanHandoffRequested(companyId, phone, session.getContactName()));
+        } else {
+            session.setHandoffAt(null);
+        }
         session.setState(c.next.name());
         session.setData(writeDraft(c.draft));
         session.setUpdatedAt(now);
@@ -163,6 +203,7 @@ public class WhatsappMenuBotService {
                 case CONFIRM -> onConfirm(choice);
                 case CANCEL_PICK -> onCancelPick(choice);
                 case CANCEL_CONFIRM -> onCancelConfirm(choice);
+                case HUMAN -> showMenu(true);
             }
         }
 
@@ -193,7 +234,9 @@ public class WhatsappMenuBotService {
             buttons(hello, List.of(
                 new Option("m:book", "Agendar cita"),
                 new Option("m:list", "Mis citas"),
-                new Option("m:cancel", "Cancelar cita")
+                new Option("m:cancel", "Cancelar cita"),
+                new Option("m:info", "Horarios y ubicación"),
+                new Option("m:human", "Hablar con un asesor")
             ));
             next = Step.MENU;
         }
@@ -211,8 +254,32 @@ public class WhatsappMenuBotService {
                 case "m:book" -> askService();
                 case "m:list" -> showMyAppointments();
                 case "m:cancel" -> askCancel();
+                case "m:info" -> showInfo();
+                case "m:human" -> startHandoff();
                 default -> showMenu(false);
             }
+        }
+
+        // ---- información y asesor
+
+        void showInfo() {
+            text(infoText(context()));
+            showMenu(false);
+        }
+
+        /** Pidió hablar con una persona (y no es un empleado del negocio). */
+        boolean wantsHuman(String text) {
+            return asksForHuman(text) && staff().isEmpty();
+        }
+
+        void startHandoff() {
+            reset(draft);
+            String hours = context().businessHours();
+            text("Listo 🙌 Le avisé al equipo de *" + context().companyName()
+                + "*. Una persona te escribirá por este chat lo antes posible."
+                + (hours == null || hours.isBlank() ? "" : "\n\n🕒 Horario de atención: " + hours.trim())
+                + "\n\nMientras tanto no te responderé automáticamente. Si quieres volver al menú, escribe *menu*.");
+            next = Step.HUMAN;
         }
 
         // ---- profesionales
@@ -284,7 +351,13 @@ public class WhatsappMenuBotService {
         }
 
         void askEmployee() {
-            List<EmployeeItem> employees = context().employees();
+            List<EmployeeItem> employees = employeesFor(draft.getCatalogId());
+            if (employees.isEmpty() && !context().employees().isEmpty()) {
+                text("Por ahora nadie del equipo tiene ese servicio en su agenda. Escríbenos al "
+                    + context().companyPhone() + " y te ayudamos.");
+                showMenu(false);
+                return;
+            }
             if (employees.size() <= 1) {
                 draft.setEmployeeId(employees.isEmpty() ? null : employees.get(0).id());
                 askDay();
@@ -300,7 +373,8 @@ public class WhatsappMenuBotService {
 
         void onEmployee(String choice) {
             Long id = idFrom(choice, "emp:");
-            if (id == null || (id != 0 && context().employees().stream().noneMatch(e -> e.id().equals(id)))) {
+            if (id == null || (id != 0 && employeesFor(draft.getCatalogId()).stream()
+                .noneMatch(e -> e.id().equals(id)))) {
                 retry(this::askEmployee);
                 return;
             }
@@ -541,13 +615,21 @@ public class WhatsappMenuBotService {
         // ---- utilidades
 
         void retry(Runnable ask) {
-            text("No entendí tu respuesta. Toca una opción o escribe su número (o *menu* para volver).");
+            text("No entendí tu respuesta. Toca una opción o escribe su número (o *menu* para volver, "
+                + "o *asesor* para hablar con una persona).");
             ask.run();
         }
 
         List<Slot> slots(LocalDate date) {
             int duration = service(draft.getCatalogId()).durationMinutes();
-            return api.findSlots(companyId, date, duration, draft.getEmployeeId(), 30);
+            return api.findSlots(
+                companyId, date, duration, List.of(draft.getCatalogId()), draft.getEmployeeId(), 30
+            );
+        }
+
+        /** Profesionales que hacen ese servicio (los que no tienen ninguno marcado hacen todos). */
+        List<EmployeeItem> employeesFor(Long catalogId) {
+            return context().employees().stream().filter(e -> e.offers(catalogId)).toList();
         }
 
         ServiceItem service(Long id) {
@@ -624,6 +706,60 @@ public class WhatsappMenuBotService {
             + how
             + "\nCuando lo pagues, envíanos el comprobante por este chat."
             + deadline;
+    }
+
+    /** "quiero hablar con un asesor", "Persona", "agente por favor"... */
+    static boolean asksForHuman(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        for (String word : text.toLowerCase(ES).split("[^\\p{L}]+")) {
+            if (HUMAN_WORDS.contains(word)) {
+                return true;
+            }
+        }
+        String n = normalize(text);
+        return n.contains("hablar con alguien") || n.contains("hablar con una persona");
+    }
+
+    /** Dirección, horario, contacto y servicios con precio. */
+    static String infoText(ContextResponse ctx) {
+        StringBuilder sb = new StringBuilder("*").append(ctx.companyName()).append("*");
+        if (ctx.address() != null && !ctx.address().isBlank()) {
+            sb.append("\n📍 ").append(ctx.address().trim());
+        }
+        if (ctx.businessHours() != null && !ctx.businessHours().isBlank()) {
+            sb.append("\n🕒 ").append(ctx.businessHours().trim());
+        }
+        String phone = ctx.contactWhatsapp() != null && !ctx.contactWhatsapp().isBlank()
+            ? ctx.contactWhatsapp() : ctx.companyPhone();
+        if (phone != null && !phone.isBlank()) {
+            sb.append("\n📞 ").append(phone.trim());
+        }
+        if (ctx.services() != null && !ctx.services().isEmpty()) {
+            sb.append("\n\n*Servicios*");
+            ctx.services().stream().limit(15).forEach(s -> sb.append("\n• ").append(s.name())
+                .append(" · ").append(money(s.price()))
+                .append(s.durationMinutes() == null ? "" : " · " + s.durationMinutes() + " min"));
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Alguien del negocio le escribió al cliente desde el celular: el bot se calla en ese chat
+     * para no interrumpir la conversación.
+     */
+    public void pauseForAgent(Long companyId, String rawPhone) {
+        String phone = PhoneNumbers.toWhatsapp(rawPhone, properties.getDefaultCountryCode());
+        if (phone == null) {
+            return;
+        }
+        WhatsappSession session = sessionRepository.findByCompanyIdAndPhone(companyId, phone)
+            .orElseGet(() -> newSession(companyId, phone));
+        session.setState(Step.HUMAN.name());
+        session.setData(null);
+        session.setUpdatedAt(LocalDateTime.now(properties.zoneId()));
+        sessionRepository.save(session);
     }
 
     /** Agenda del profesional: una línea por cita, agrupada por día si abarca varios. */

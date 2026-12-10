@@ -2,6 +2,8 @@ package com.bookflow.employee.dto.response;
 
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class EmployeeResponse {
 
@@ -20,4 +22,7 @@ public class EmployeeResponse {
     private String position;
 
     private String status;
+
+    /** Servicios que ofrece; vacío = todos. */
+    private List<Long> serviceIds;
 }

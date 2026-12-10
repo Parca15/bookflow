@@ -27,7 +27,11 @@ public final class IntegrationDtos {
         List<ServiceItem> services,
         List<EmployeeItem> employees,
         /** Cómo pagar el abono (Nequi, cuenta, etc.), configurado en Configuración del negocio. */
-        String depositInstructions
+        String depositInstructions,
+        /** Dirección, horario de atención y WhatsApp de contacto del negocio (pueden ser null). */
+        String address,
+        String businessHours,
+        String contactWhatsapp
     ) {
     }
 
@@ -53,7 +57,12 @@ public final class IntegrationDtos {
     ) {
     }
 
-    public record EmployeeItem(Long id, String name, String position) {
+    /** serviceIds vacío = hace todos los servicios. */
+    public record EmployeeItem(Long id, String name, String position, List<Long> serviceIds) {
+
+        public boolean offers(Long catalogId) {
+            return serviceIds == null || serviceIds.isEmpty() || serviceIds.contains(catalogId);
+        }
     }
 
     public record Slot(Long employeeId, String employeeName, LocalTime startTime, LocalTime endTime) {
