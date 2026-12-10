@@ -341,6 +341,16 @@ export default function SettingsPage() {
               <label className="label" htmlFor="description">Descripción</label>
               <textarea id="description" rows={2} className="input-field" value={business.description} onChange={setField('description')} maxLength={500} disabled={!isAdmin} />
             </div>
+            <div>
+              <label className="label" htmlFor="depositInstructions">Datos de pago del abono</label>
+              <textarea id="depositInstructions" rows={2} className="input-field" value={business.depositInstructions} onChange={setField('depositInstructions')} maxLength={500} placeholder="Nequi 300 123 4567 a nombre de ..." disabled={!isAdmin} />
+              <p className="text-sm text-apple-secondary mt-1">El bot de WhatsApp se los envía al cliente cuando agenda un servicio que exige abono.</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="depositCancelHours">Horas para pagar el abono</label>
+              <input id="depositCancelHours" type="number" min={0} max={72} step={1} className="input-field sm:max-w-[10rem]" value={business.depositCancelHours} onChange={setField('depositCancelHours')} disabled={!isAdmin} />
+              <p className="text-sm text-apple-secondary mt-1">Si una cita agendada por WhatsApp no tiene el abono registrado en este tiempo, se cancela sola y se libera el horario. Pon 0 para no cancelarlas nunca.</p>
+            </div>
 
             {isAdmin && (
               <div className="flex justify-end">

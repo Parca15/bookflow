@@ -53,6 +53,7 @@ public class AppointmentItemFactory {
             item.setCatalog(catalog);
             item.setPrice(catalog.getPrice());
             item.setDurationMinutes(catalog.getDurationMinutes());
+            item.setDepositAmount(catalog.isDepositRequired() ? catalog.getDepositAmount() : null);
 
             items.add(item);
         }

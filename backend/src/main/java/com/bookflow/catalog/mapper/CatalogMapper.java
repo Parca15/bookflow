@@ -14,6 +14,8 @@ public interface CatalogMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "company", ignore = true)
     @Mapping(target = "status", constant = "ACTIVE")
+    @Mapping(target = "depositRequired", ignore = true)
+    @Mapping(target = "depositAmount", ignore = true)
     Catalog toEntity(CreateCatalogRequest request);
 
     @Mapping(target = "companyId", source = "company.id")
@@ -22,6 +24,8 @@ public interface CatalogMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "company", ignore = true)
     @Mapping(target = "status", ignore = true)
+    @Mapping(target = "depositRequired", ignore = true)
+    @Mapping(target = "depositAmount", ignore = true)
     void updateEntity(
         UpdateCatalogRequest request,
         @MappingTarget Catalog catalog

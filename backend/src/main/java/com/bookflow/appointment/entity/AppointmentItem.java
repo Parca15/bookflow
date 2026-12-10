@@ -42,4 +42,8 @@ public class AppointmentItem {
 
     @Column(nullable = false)
     private Integer durationMinutes;
+
+    /** Abono que exigía el servicio al agendar; null si no exigía. */
+    @Column(name = "deposit_amount", precision = 12, scale = 2)
+    private BigDecimal depositAmount;
 }

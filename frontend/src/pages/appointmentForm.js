@@ -1,7 +1,11 @@
 // Lógica compartida por el formulario de "Nueva cita" (Citas y Calendario)
 
 export function emptyAppointmentForm(appointmentDate, startTime = '09:00') {
-  return { clientId: '', employeeId: '', appointmentDate, startTime, notes: '', serviceIds: [] }
+  return {
+    clientId: '', employeeId: '', appointmentDate, startTime, notes: '', serviceIds: [],
+    // Abono al agendar: vacío = el valor que exigen los servicios
+    depositAmount: '', depositMethod: 'TRANSFER',
+  }
 }
 
 // Agrega el id si no está, o lo quita si ya está
@@ -9,24 +13,42 @@ export function toggleId(ids, id) {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
 }
 
-// Servicios elegidos del catálogo, precio total y duración total en minutos
+// Abono que exige un servicio del catálogo (0 si no exige)
+export function serviceDeposit(service) {
+  return service?.depositRequired ? parseFloat(service.depositAmount) || 0 : 0
+}
+
+// Servicios elegidos del catálogo, precio total, duración total en minutos y abono exigido
 export function summarizeServices(catalog, serviceIds) {
   const selectedServices = catalog.filter((c) => serviceIds.includes(c.id))
   const totalPrice = selectedServices.reduce((acc, s) => acc + (parseFloat(s.price) || 0), 0)
   const totalMinutes = selectedServices.reduce((acc, s) => acc + (parseInt(s.durationMinutes) || 0), 0)
-  return { selectedServices, totalPrice, totalMinutes }
+  const requiredDeposit = selectedServices.reduce((acc, s) => acc + serviceDeposit(s), 0)
+  return { selectedServices, totalPrice, totalMinutes, requiredDeposit }
+}
+
+// Valor del abono que se va a registrar: el escrito, o el exigido si no se escribió nada
+export function effectiveDeposit(form, requiredDeposit = 0) {
+  if (form.depositAmount === '' || form.depositAmount == null) return requiredDeposit
+  return parseFloat(form.depositAmount) || 0
 }
 
 // Devuelve el mensaje de error, o null si el formulario es válido
-export function validateAppointmentForm(form) {
+export function validateAppointmentForm(form, requiredDeposit = 0) {
   if (!form.clientId) return 'Selecciona el cliente'
   if (!form.employeeId) return 'Selecciona el empleado'
   if (form.serviceIds.length === 0) return 'Selecciona al menos un servicio'
+  if (requiredDeposit > 0) {
+    if (effectiveDeposit(form, requiredDeposit) < requiredDeposit) {
+      return 'El abono no cubre el valor que exigen los servicios'
+    }
+    if (!form.depositMethod) return 'Elige cómo se pagó el abono'
+  }
   return null
 }
 
-export function buildAppointmentPayload(form) {
-  return {
+export function buildAppointmentPayload(form, requiredDeposit = 0) {
+  const payload = {
     clientId: parseInt(form.clientId),
     employeeId: parseInt(form.employeeId),
     appointmentDate: form.appointmentDate,
@@ -34,6 +56,13 @@ export function buildAppointmentPayload(form) {
     notes: form.notes.trim() || null,
     services: form.serviceIds.map((id) => ({ catalogId: id })),
   }
+  if (requiredDeposit > 0) {
+    payload.deposit = {
+      amount: effectiveDeposit(form, requiredDeposit),
+      paymentMethod: form.depositMethod || 'TRANSFER',
+    }
+  }
+  return payload
 }
 
 // Mensaje que impide abrir el formulario si faltan datos base, o null si se puede

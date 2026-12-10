@@ -49,4 +49,13 @@ public class AppointmentResponse {
 
     /** Lo que falta por pagar: total con descuento menos lo pagado. */
     private BigDecimal balance;
+
+    /** Abono que exigen los servicios de la cita (0 si ninguno lo exige). */
+    private BigDecimal depositRequired;
+
+    /** true si la cita está programada y lo pagado todavía no cubre el abono exigido. */
+    private boolean depositPending;
+
+    /** Si el abono no se paga antes de esta hora, la cita se cancela sola (null = no). */
+    private LocalDateTime depositDueAt;
 }

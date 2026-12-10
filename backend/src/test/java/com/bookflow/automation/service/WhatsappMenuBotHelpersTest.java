@@ -1,8 +1,12 @@
 package com.bookflow.automation.service;
 
+import com.bookflow.automation.dto.IntegrationDtos.ContextResponse;
+import com.bookflow.automation.dto.IntegrationDtos.ServiceItem;
 import com.bookflow.automation.dto.IntegrationDtos.Slot;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -42,5 +46,36 @@ class WhatsappMenuBotHelpersTest {
         assertThat(WhatsappMenuBotService.hour(LocalTime.of(14, 0))).isEqualTo("2:00 p. m.");
         assertThat(WhatsappMenuBotService.truncate("Corte y barba premium deluxe", 24)).hasSize(24).endsWith("…");
         assertThat(WhatsappMenuBotService.normalize("¡Menú!")).isEqualTo("menú");
+    }
+
+    private static ContextResponse context(String instructions) {
+        return new ContextResponse(1L, "Barbería", "3001234567", "America/Bogota",
+            null, null, List.of(), List.of(), instructions);
+    }
+
+    @Test
+    void depositMessageIncludesAmountAndPaymentInstructions() {
+        LocalDate today = LocalDate.of(2026, 12, 10);
+        String msg = WhatsappMenuBotService.depositMessage(
+            new BigDecimal("20000"), context("Nequi 300 111 2222"), today.atTime(16, 30), today);
+
+        assertThat(msg).contains("20.000").contains("Nequi 300 111 2222").contains("comprobante")
+            .contains("antes de hoy a las 4:30 p. m.").contains("se cancela");
+    }
+
+    @Test
+    void depositMessageWithoutInstructionsPointsToBusinessPhone() {
+        String msg = WhatsappMenuBotService.depositMessage(
+            new BigDecimal("20000"), context(" "), null, LocalDate.of(2026, 12, 10));
+
+        assertThat(msg).contains("3001234567").doesNotContain("se cancela");
+    }
+
+    @Test
+    void detectsServicesThatRequireDeposit() {
+        assertThat(WhatsappMenuBotService.hasDeposit(
+            new ServiceItem(1L, "Tinte", new BigDecimal("80000"), 90, new BigDecimal("30000")))).isTrue();
+        assertThat(WhatsappMenuBotService.hasDeposit(
+            new ServiceItem(2L, "Corte", new BigDecimal("20000"), 30, null))).isFalse();
     }
 }

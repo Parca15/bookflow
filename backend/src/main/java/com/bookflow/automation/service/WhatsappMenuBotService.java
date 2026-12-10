@@ -202,7 +202,8 @@ public class WhatsappMenuBotService {
             draft.setCatalogId(null);
             List<Option> rows = services.stream().limit(MAX_ROWS)
                 .map(s -> new Option("svc:" + s.id(), s.name(),
-                    money(s.price()) + " · " + s.durationMinutes() + " min"))
+                    money(s.price()) + " · " + s.durationMinutes() + " min"
+                        + (hasDeposit(s) ? " · abono " + money(s.depositAmount()) : "")))
                 .toList();
             list("¿Qué servicio quieres?", "Ver servicios", rows);
             next = Step.SERVICE;
@@ -351,7 +352,10 @@ public class WhatsappMenuBotService {
                     + "• " + service.name() + " (" + money(service.price()) + ")\n"
                     + "• " + capitalize(DAY_LONG.format(draft.getDate())) + " a las " + hour(draft.getStartTime()) + "\n"
                     + "• Con " + employeeName(draft.getSlotEmployeeId()) + "\n"
-                    + "• A nombre de " + draft.getName(),
+                    + "• A nombre de " + draft.getName()
+                    + (hasDeposit(service)
+                        ? "\n• Abono para reservar: " + money(service.depositAmount())
+                        : ""),
                 List.of(new Option("ok", "Confirmar"), new Option("no", "Cancelar"))
             );
             next = Step.CONFIRM;
@@ -386,6 +390,10 @@ public class WhatsappMenuBotService {
                 text("✅ ¡Cita agendada! " + capitalize(DAY_LONG.format(booked.date())) + " a las "
                     + hour(booked.startTime()) + " con " + booked.employeeName()
                     + ". Si necesitas cancelarla, escribe *menu*.");
+                if (booked.depositRequired() != null && booked.depositRequired().signum() > 0) {
+                    text(depositMessage(booked.depositRequired(), context(), booked.depositDueAt(),
+                        LocalDate.now(properties.zoneId())));
+                }
                 next = Step.MENU;
             } catch (IllegalArgumentException | ResourceNotFoundException e) {
                 text("Ese horario se acaba de ocupar. Elige otro, por favor.");
@@ -532,6 +540,26 @@ public class WhatsappMenuBotService {
             return "no";
         }
         return null;
+    }
+
+    static boolean hasDeposit(ServiceItem service) {
+        return service.depositAmount() != null && service.depositAmount().signum() > 0;
+    }
+
+    /** Mensaje con el valor del abono y cómo pagarlo. */
+    static String depositMessage(BigDecimal amount, ContextResponse context, LocalDateTime dueAt, LocalDate today) {
+        String instructions = context.depositInstructions();
+        String how = instructions != null && !instructions.isBlank()
+            ? "Puedes pagarlo así:\n" + instructions.trim()
+            : "Escríbenos al " + context.companyPhone() + " para coordinar el pago.";
+        String deadline = dueAt == null ? "" : "\n⏳ Si no recibimos el abono antes de "
+            + (dueAt.toLocalDate().equals(today) ? "hoy" : dueAt.toLocalDate().equals(today.plusDays(1))
+                ? "mañana" : "el " + DAY_LONG.format(dueAt.toLocalDate()))
+            + " a las " + hour(dueAt.toLocalTime()) + ", la cita se cancela automáticamente.";
+        return "💳 Este servicio requiere un abono de " + money(amount) + " para reservar tu cita. "
+            + how
+            + "\nCuando lo pagues, envíanos el comprobante por este chat."
+            + deadline;
     }
 
     /** Si hay varios profesionales libres a la misma hora, muestra la hora una sola vez. */

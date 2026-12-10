@@ -1,5 +1,6 @@
 import { X, CheckCircle, XCircle, Clock } from 'lucide-react'
 import { statusColors, statusLabels } from './appointmentsHelpers'
+import DepositPendingBadge from '../components/DepositPendingBadge'
 
 export default function AppointmentDetailModal({ appointment, clientMap, employeeMap, onClose, onAction }) {
   if (!appointment) return null
@@ -40,6 +41,12 @@ export default function AppointmentDetailModal({ appointment, clientMap, employe
                   {s.serviceName || s.catalogName}
                 </span>
               ))}
+            </div>
+          )}
+          {appointment.depositPending && (
+            <div className="flex items-center justify-between">
+              <span className="text-base text-apple-secondary">Abono</span>
+              <DepositPendingBadge appointment={appointment} />
             </div>
           )}
           {appointment.notes && (

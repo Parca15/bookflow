@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -24,11 +25,20 @@ public final class IntegrationDtos {
         LocalDate today,
         LocalTime now,
         List<ServiceItem> services,
-        List<EmployeeItem> employees
+        List<EmployeeItem> employees,
+        /** Cómo pagar el abono (Nequi, cuenta, etc.), configurado en Configuración del negocio. */
+        String depositInstructions
     ) {
     }
 
-    public record ServiceItem(Long id, String name, BigDecimal price, Integer durationMinutes) {
+    /** depositAmount es el abono que exige el servicio para agendar; null si no exige. */
+    public record ServiceItem(
+        Long id,
+        String name,
+        BigDecimal price,
+        Integer durationMinutes,
+        BigDecimal depositAmount
+    ) {
     }
 
     public record EmployeeItem(Long id, String name, String position) {
@@ -72,7 +82,11 @@ public final class IntegrationDtos {
         String status,
         String employeeName,
         List<String> services,
-        BigDecimal totalPrice
+        BigDecimal totalPrice,
+        /** Abono que exigen los servicios de la cita (0 si ninguno). */
+        BigDecimal depositRequired,
+        /** Si el abono no se registra antes de esta hora, la cita se cancela sola (null = no). */
+        LocalDateTime depositDueAt
     ) {
     }
 }

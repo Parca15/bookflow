@@ -18,4 +18,8 @@ public class CatalogResponse {
     private Integer durationMinutes;
 
     private String status;
+
+    private boolean depositRequired;
+
+    private BigDecimal depositAmount;
 }

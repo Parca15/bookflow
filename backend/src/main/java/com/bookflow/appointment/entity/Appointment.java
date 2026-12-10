@@ -91,6 +91,13 @@ public class Appointment {
     @Column(nullable = false, length = 20)
     private AppointmentSource source = AppointmentSource.APP;
 
+    /**
+     * Hasta cuándo puede pagarse el abono exigido. Si a esa hora la cita sigue programada
+     * y sin abono, se cancela sola. Null = no se cancela (citas de la app o ya revisadas).
+     */
+    @Column(name = "deposit_due_at")
+    private java.time.LocalDateTime depositDueAt;
+
     @Column(name = "reminder_sent_at")
     private java.time.LocalDateTime reminderSentAt;
 

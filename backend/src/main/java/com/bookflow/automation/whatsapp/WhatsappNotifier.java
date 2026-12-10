@@ -33,7 +33,10 @@ public class WhatsappNotifier {
                 && !"WHATSAPP".equals(payload.appointment().source())
                 ? WhatsappMessages.created(payload, integration.isBotEnabled()) : null;
             case RESCHEDULED -> integration.isNotifyRescheduled() ? WhatsappMessages.rescheduled(payload) : null;
-            case CANCELLED -> integration.isNotifyCancelled()
+            // Se canceló sola por no pagar el abono: siempre se le explica al cliente.
+            case CANCELLED -> selfServiceCancellations.consumeUnpaidDeposit(payload.appointment().id())
+                ? WhatsappMessages.cancelledUnpaidDeposit(payload, integration.isBotEnabled())
+                : integration.isNotifyCancelled()
                 // Si la canceló el propio cliente desde el bot, el bot ya se lo confirmó.
                 && !selfServiceCancellations.consume(payload.appointment().id())
                 ? WhatsappMessages.cancelled(payload, integration.isBotEnabled()) : null;

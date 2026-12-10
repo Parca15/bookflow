@@ -12,6 +12,8 @@ export const EMPTY_BUSINESS = {
   businessHours: '',
   description: '',
   logoDataUrl: '',
+  depositInstructions: '',
+  depositCancelHours: '',
 }
 
 export const DEFAULT_WHATSAPP = {

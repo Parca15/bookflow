@@ -45,4 +45,11 @@ public class Catalog {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private CatalogStatus status;
+
+    /** Si es true, al agendar este servicio hay que dejar un abono de {@link #depositAmount}. */
+    @Column(name = "deposit_required", nullable = false)
+    private boolean depositRequired;
+
+    @Column(name = "deposit_amount", precision = 12, scale = 2)
+    private BigDecimal depositAmount;
 }
