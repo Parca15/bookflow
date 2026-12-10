@@ -58,6 +58,14 @@ public class WhatsappInboundService {
         }
     }
 
+    /** Alguien del negocio le escribió al cliente desde el celular: el bot se calla en ese chat. */
+    @Async
+    public void onAgentMessage(String instance, String phone) {
+        integrationRepository.findByWhatsappInstance(instance)
+            .filter(CompanyIntegration::isBotEnabled)
+            .ifPresent(ci -> menuBot.pauseForAgent(ci.getCompany().getId(), phone));
+    }
+
     @Async
     public void onConnectionUpdate(String instance, WhatsappStatus status) {
         transactionTemplate.executeWithoutResult(tx ->

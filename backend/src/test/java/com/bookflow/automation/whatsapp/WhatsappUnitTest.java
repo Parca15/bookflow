@@ -116,6 +116,26 @@ class WhatsappUnitTest {
     }
 
     @Test
+    void messagesTheBusinessTypesFromThePhoneAreRecognized() throws Exception {
+        String phone = """
+            {"event":"messages.upsert","instance":"bookflow-1","data":{"key":{"remoteJid":"573001112233@s.whatsapp.net",
+            "fromMe":true,"id":"3A1"},"source":"android","message":{"conversation":"Hola, te ayudo"}}}""";
+        String bot = phone.replace("android", "web");
+
+        assertThat(EvolutionWebhookParser.agentMessage(json(phone)))
+            .contains(new EvolutionWebhookParser.AgentMessage("bookflow-1", "573001112233"));
+        assertThat(EvolutionWebhookParser.agentMessage(json(bot))).isEmpty();
+        // No es un mensaje del cliente: el bot no lo procesa.
+        assertThat(EvolutionWebhookParser.message(json(phone), now)).isEmpty();
+    }
+
+    @Test
+    void handoffNoticeHasContactLink() {
+        assertThat(WhatsappMessages.handoffRequested("Laura", "573001112233"))
+            .contains("Laura").contains("+573001112233").contains("https://wa.me/573001112233");
+    }
+
+    @Test
     void lidWithoutRealNumberIsIgnored() throws Exception {
         JsonNode body = json("""
             {"instance":"i","data":{"key":{"remoteJid":"12345678901234@lid","fromMe":false},

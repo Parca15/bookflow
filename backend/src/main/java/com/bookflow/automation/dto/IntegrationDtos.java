@@ -27,7 +27,11 @@ public final class IntegrationDtos {
         List<ServiceItem> services,
         List<EmployeeItem> employees,
         /** Cómo pagar el abono (Nequi, cuenta, etc.), configurado en Configuración del negocio. */
-        String depositInstructions
+        String depositInstructions,
+        /** Dirección, horario de atención y WhatsApp de contacto del negocio (pueden ser null). */
+        String address,
+        String businessHours,
+        String contactWhatsapp
     ) {
     }
 

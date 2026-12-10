@@ -11,6 +11,9 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('../../services/reportService', () => ({ reportService: { getDashboard: vi.fn() } }))
 vi.mock('../../services/appointmentService', () => ({ appointmentService: { getRange: vi.fn() } }))
 vi.mock('../../services/employeeService', () => ({ employeeService: { getAll: vi.fn() } }))
+vi.mock('../../services/settingsService', () => ({
+  settingsService: { getHandoffs: vi.fn(() => Promise.resolve({ data: [] })), releaseHandoff: vi.fn() },
+}))
 
 const base = {
   todayPayments: 0, todayAppointments: 0, todayNetResult: 0,

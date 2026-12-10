@@ -75,6 +75,7 @@ public class IntegrationApiService {
             .orElseThrow(() -> new ResourceNotFoundException("Empresa no encontrada"));
 
         LocalDateTime now = LocalDateTime.now(properties.zoneId());
+        Optional<CompanyProfile> profile = profileRepository.findById(companyId);
 
         return new ContextResponse(
             company.getId(),
@@ -93,9 +94,10 @@ public class IntegrationApiService {
                 .sorted(Comparator.comparing(Employee::getName))
                 .map(IntegrationApiService::toEmployeeItem)
                 .toList(),
-            profileRepository.findById(companyId)
-                .map(CompanyProfile::getDepositInstructions)
-                .orElse(null)
+            profile.map(CompanyProfile::getDepositInstructions).orElse(null),
+            company.getAddress(),
+            profile.map(CompanyProfile::getBusinessHours).orElse(null),
+            profile.map(CompanyProfile::getWhatsappNumber).orElse(null)
         );
     }
 
