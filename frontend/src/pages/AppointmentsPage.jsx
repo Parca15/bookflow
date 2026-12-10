@@ -1,10 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
 import { appointmentService } from '../services/appointmentService'
-import { clientService } from '../services/clientService'
-import { employeeService } from '../services/employeeService'
-import { catalogService } from '../services/catalogService'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { toLocalISODate } from '../utils/format'
 import WeeklyCalendar from './WeeklyCalendar'
@@ -26,6 +24,7 @@ import { es } from 'date-fns/locale'
 
 export default function AppointmentsPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const queryClient = useQueryClient()
   const [appointments, setAppointments] = useState([])
   const [clientMap, setClientMap] = useState({})
@@ -71,9 +70,9 @@ export default function AppointmentsPage() {
 
   const loadReferenceData = async () => {
     const [clientRes, empRes, catRes] = await Promise.allSettled([
-      clientService.getAll(user.companyId),
-      employeeService.getAll(user.companyId),
-      catalogService.getAll(user.companyId),
+      cachedApi.clients(user.companyId),
+      cachedApi.employees(user.companyId),
+      cachedApi.catalog(user.companyId),
     ])
     if (empRes.status === 'fulfilled') {
       const list = empRes.value.data || []

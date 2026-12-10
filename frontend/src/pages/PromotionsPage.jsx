@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { promotionService } from '../services/promotionService'
-import { catalogService } from '../services/catalogService'
 import { BentoStatCard } from '../components/BentoCard'
 import { Percent, Ticket, Plus } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -19,6 +19,7 @@ import useConfirm from '../hooks/useConfirm'
 
 export default function PromotionsPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const [confirm, confirmDialog] = useConfirm()
   const [promotions, setPromotions] = useState([])
   const [catalog, setCatalog] = useState([])
@@ -42,7 +43,7 @@ export default function PromotionsPage() {
     try {
       const [promoRes, catRes] = await Promise.allSettled([
         promotionService.getAll(user.companyId),
-        catalogService.getAll(user.companyId),
+        cachedApi.catalog(user.companyId),
       ])
       if (promoRes.status === 'fulfilled') setPromotions(promoRes.value.data || [])
       else toast.error('Error al cargar promociones')

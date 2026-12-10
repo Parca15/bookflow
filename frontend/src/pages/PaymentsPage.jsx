@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
 import { appointmentService } from '../services/appointmentService'
 import { paymentService } from '../services/paymentService'
-import { clientService } from '../services/clientService'
 import { cashService } from '../services/cashService'
 import { fmt, statusLabels, methodLabels, formatNumberWithDots, parseFormattedNumber } from '../utils/format'
 import { BentoCard } from '../components/BentoCard'
@@ -24,6 +24,7 @@ const PAGE_SIZE = 24
 
 export default function PaymentsPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [appointments, setAppointments] = useState([])
@@ -71,8 +72,8 @@ export default function PaymentsPage() {
     try {
       const [aptRes, cashRes, clientRes] = await Promise.allSettled([
         loadPage(filter, 0),
-        cashService.getOpen(user.companyId),
-        clientService.getAll(user.companyId),
+        cachedApi.cashOpen(user.companyId),
+        cachedApi.clients(user.companyId),
       ])
       if (aptRes.status === 'rejected') toast.error('Error al cargar las citas')
       if (cashRes.status === 'fulfilled') setCashOpen(cashRes.value.data)

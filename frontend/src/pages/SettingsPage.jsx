@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import toast from 'react-hot-toast'
 import {
   Settings,
@@ -68,6 +69,7 @@ function StatusBadge({ status }) {
 
 export default function SettingsPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const [confirm, confirmDialog] = useConfirm()
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN'
 
@@ -133,6 +135,8 @@ export default function SettingsPage() {
     setSavingBusiness(true)
     try {
       const { data } = await settingsService.updateBusiness(business)
+      // Calendario y facturas usan los datos de la empresa guardados en caché
+      if (user?.companyId) cachedApi.invalidate('company', user.companyId)
       setBusiness(toBusinessForm(data))
       toast.success('Datos del negocio guardados')
     } catch (err) {

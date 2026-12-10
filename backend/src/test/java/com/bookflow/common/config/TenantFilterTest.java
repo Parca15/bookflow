@@ -87,4 +87,23 @@ class TenantFilterTest {
         assertNull(chain.getRequest(), "la petición no debe llegar al controlador");
         return response;
     }
+
+    @org.junit.jupiter.api.Test
+    void reuses_the_user_already_loaded_in_this_request() throws Exception {
+        Company company = new Company();
+        company.setId(2L);
+        User loaded = new User();
+        loaded.setEmail("admin@empresa2.com");
+        loaded.setCompany(company);
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/companies/1/clients");
+        request.setAttribute(com.bookflow.auth.service.UserDetailsServiceImpl.CURRENT_USER_ATTRIBUTE, loaded);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, new MockFilterChain());
+
+        // Sigue bloqueando otra empresa, pero sin una segunda consulta del usuario.
+        assertEquals(403, response.getStatus());
+        org.mockito.Mockito.verify(userRepository, org.mockito.Mockito.never())
+            .findByEmailWithRole(org.mockito.ArgumentMatchers.anyString());
+    }
 }

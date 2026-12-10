@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { cashService } from '../services/cashService'
@@ -17,6 +18,7 @@ import toast from 'react-hot-toast'
 
 export default function CashRegisterPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const queryClient = useQueryClient()
   const [cashRegister, setCashRegister] = useState(null)
   const [history, setHistory] = useState([])
@@ -62,6 +64,7 @@ export default function CashRegisterPage() {
     if (!numeric) return
     try {
       await cashService.close(user.companyId, cashRegister.id, { closingAmount: parseFloat(numeric) })
+      cachedApi.invalidate('cashOpen', user.companyId)
       toast.success('Caja cerrada'); setShowClose(false); setClosingAmount(''); loadData()
       queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
       queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
@@ -140,6 +143,7 @@ export default function CashRegisterPage() {
           } catch {}
           try {
             await cashService.open(user.companyId, { openingAmount: parseFloat(val) })
+            cachedApi.invalidate('cashOpen', user.companyId)
             toast.success('Caja abierta'); setShowOpen(false); loadData()
             queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
             queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })

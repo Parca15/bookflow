@@ -5,10 +5,12 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       maximum-pool-size: 5
-      # Sin conexiones fijas: el pool las suelta tras 60 s sin uso para que Neon
-      # pueda suspenderse (el ping de keep-alive no toca la base).
+      # Sin conexiones fijas: el pool las suelta tras 5 min sin uso para que Neon
+      # pueda suspenderse (el ping de keep-alive no toca la base). Con 60 s, casi
+      # cada clic tras una pausa abría conexiones nuevas (TLS + login hasta Neon),
+      # algo lento con la CPU del plan gratis de Render.
       minimum-idle: 0
-      idle-timeout: 60000
+      idle-timeout: 300000
   jpa:
     hibernate:
       ddl-auto: validate

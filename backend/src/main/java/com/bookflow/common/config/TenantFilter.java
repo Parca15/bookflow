@@ -1,6 +1,7 @@
 package com.bookflow.common.config;
 
 import com.bookflow.auth.entity.User;
+import com.bookflow.auth.service.UserDetailsServiceImpl;
 import com.bookflow.auth.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -68,8 +69,11 @@ public class TenantFilter extends OncePerRequestFilter {
 
         String email = authentication.getName();
 
-        User user = userRepository.findByEmailWithRole(email)
-            .orElse(null);
+        // JwtAuthenticationFilter ya cargó al usuario en esta misma petición.
+        Object loaded = request.getAttribute(UserDetailsServiceImpl.CURRENT_USER_ATTRIBUTE);
+        User user = loaded instanceof User cached && email.equalsIgnoreCase(cached.getEmail())
+            ? cached
+            : userRepository.findByEmailWithRole(email).orElse(null);
 
         if (user == null) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
