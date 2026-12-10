@@ -205,7 +205,11 @@ class WhatsappUnitTest {
     }
 
     private WhatsappNotifier notifier(FakeProvider provider) {
-        return new WhatsappNotifier(new WhatsappProviders(List.of(provider), new WhatsappProperties()));
+        return notifier(provider, new SelfServiceCancellations());
+    }
+
+    private WhatsappNotifier notifier(FakeProvider provider, SelfServiceCancellations cancellations) {
+        return new WhatsappNotifier(new WhatsappProviders(List.of(provider), new WhatsappProperties()), cancellations);
     }
 
     @Test
@@ -263,6 +267,19 @@ class WhatsappUnitTest {
         assertThat(notifier.notifyEvent(integration(), AppointmentEventType.CREATED, payload("WHATSAPP", null))).isFalse();
         assertThat(notifier.notifyEvent(integration(), AppointmentEventType.CREATED, payload("APP", null))).isTrue();
         assertThat(provider.sent.get(0)[2]).contains("quedó agendada");
+    }
+
+    @Test
+    void cancellationMadeFromTheBotIsNotAnnouncedTwice() {
+        FakeProvider provider = new FakeProvider();
+        SelfServiceCancellations cancellations = new SelfServiceCancellations();
+        WhatsappNotifier notifier = notifier(provider, cancellations);
+
+        cancellations.mark(10L);
+        assertThat(notifier.notifyEvent(integration(), AppointmentEventType.CANCELLED, payload("APP", null))).isFalse();
+        // Si la cancela el negocio desde la app, el cliente sí recibe el aviso.
+        assertThat(notifier.notifyEvent(integration(), AppointmentEventType.CANCELLED, payload("APP", null))).isTrue();
+        assertThat(provider.sent).hasSize(1);
     }
 
     @Test

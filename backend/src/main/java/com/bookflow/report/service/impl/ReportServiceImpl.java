@@ -96,7 +96,7 @@ public class ReportServiceImpl implements ReportService {
         fillPaymentStats(response, allPayments);
         fillExpenseStats(response, allExpenses);
         calculateNetResult(response);
-        fillDailyBreakdown(response, startDate, endDate, appointments, allExpenses);
+        fillDailyBreakdown(response, startDate, endDate, appointments, allPayments, allExpenses);
         fillTopServicesMonthly(response, appointments);
 
         return response;
@@ -233,6 +233,7 @@ public class ReportServiceImpl implements ReportService {
         LocalDate start,
         LocalDate end,
         List<Appointment> allMonthAppointments,
+        List<Payment> monthPayments,
         List<Expense> monthExpenses
     ) {
         // Group appointments by day in memory (avoids N+1)
@@ -240,14 +241,14 @@ public class ReportServiceImpl implements ReportService {
             allMonthAppointments.stream()
                 .collect(Collectors.groupingBy(Appointment::getAppointmentDate));
 
-        // Group payments by appointment in memory
-        List<Long> allAptIds = allMonthAppointments.stream()
-            .map(Appointment::getId).toList();
-        Map<Long, List<Payment>> paymentsByAppointment =
-            allAptIds.isEmpty()
-                ? Map.of()
-                : paymentRepository.findAllByAppointmentIdIn(allAptIds).stream()
-                    .collect(Collectors.groupingBy(p -> p.getAppointment().getId()));
+        // Pagos por el día en que se cobraron, con la misma lista de los totales del mes
+        // (sin citas canceladas). Así la suma del desglose cuadra con "Ingresos totales".
+        Map<LocalDate, BigDecimal> paymentsByDay = monthPayments.stream()
+            .filter(p -> p.getPaymentDate() != null)
+            .collect(Collectors.groupingBy(
+                p -> p.getPaymentDate().toLocalDate(),
+                Collectors.reducing(BigDecimal.ZERO, Payment::getAmount, BigDecimal::add)
+            ));
 
         Map<LocalDate, BigDecimal> expensesByDay = monthExpenses.stream()
             .filter(e -> e.getExpenseDate() != null)
@@ -265,11 +266,7 @@ public class ReportServiceImpl implements ReportService {
 
             long count = dayAppointments.size();
 
-            BigDecimal dayPay = dayAppointments.stream()
-                .flatMap(a -> paymentsByAppointment
-                    .getOrDefault(a.getId(), List.of()).stream())
-                .map(Payment::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal dayPay = paymentsByDay.getOrDefault(day, BigDecimal.ZERO);
 
             // Antes se sumaban otra vez los pagos; ahora son los gastos de ese día.
             BigDecimal dayExp = expensesByDay.getOrDefault(day, BigDecimal.ZERO);

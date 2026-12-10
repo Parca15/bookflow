@@ -1,5 +1,5 @@
 import { BentoCard } from '../components/BentoCard'
-import { fmt } from './cashRegisterHelpers'
+import { fmt, expectedCash } from './cashRegisterHelpers'
 
 export default function CashSummary({ cashRegister }) {
   if (!cashRegister) return null
@@ -9,7 +9,7 @@ export default function CashSummary({ cashRegister }) {
         <div>
           <p className="text-sm text-apple-secondary">Efectivo esperado en caja</p>
           <p className="text-xl font-bold text-emerald-600">
-            {fmt((cashRegister.openingAmount || 0) + (cashRegister.totalCashPayments || 0) - (cashRegister.totalCashExpenses || 0))}
+            {fmt(expectedCash(cashRegister))}
           </p>
         </div>
         <div className="text-right">

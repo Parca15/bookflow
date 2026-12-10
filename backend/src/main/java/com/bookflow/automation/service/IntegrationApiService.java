@@ -11,6 +11,7 @@ import com.bookflow.appointment.service.AppointmentService;
 import com.bookflow.automation.config.AutomationProperties;
 import com.bookflow.automation.dto.IntegrationDtos.*;
 import com.bookflow.automation.repository.AutomationAppointmentRepository;
+import com.bookflow.automation.whatsapp.SelfServiceCancellations;
 import com.bookflow.catalog.entity.Catalog;
 import com.bookflow.catalog.entity.CatalogStatus;
 import com.bookflow.catalog.repository.CatalogRepository;
@@ -62,6 +63,7 @@ public class IntegrationApiService {
     private final ClientRepository clientRepository;
     private final AppointmentService appointmentService;
     private final AutomationProperties properties;
+    private final SelfServiceCancellations selfServiceCancellations;
 
     @Transactional(readOnly = true)
     public ContextResponse context(Long companyId) {
@@ -187,6 +189,7 @@ public class IntegrationApiService {
             throw new IllegalArgumentException("Solo se pueden cancelar citas programadas.");
         }
 
+        selfServiceCancellations.mark(appointmentId);
         appointmentService.cancel(companyId, appointmentId);
     }
 
