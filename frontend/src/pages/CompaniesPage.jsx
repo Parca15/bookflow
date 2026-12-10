@@ -193,7 +193,6 @@ export default function CompaniesPage() {
                 </div>
                 <div>
                   <p className="font-semibold">{item.businessName}</p>
-                  <p className="text-base text-apple-secondary">#{item.id}</p>
                 </div>
               </div>
               {item.status !== 'ACTIVE' && (

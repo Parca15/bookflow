@@ -193,7 +193,7 @@ export default function CatalogPage() {
                 </div>
                 <div>
                   <p className="font-semibold">{item.name}</p>
-                  <p className="text-base text-apple-secondary">#{item.id}</p>
+                  {item.description && <p className="text-base text-apple-secondary line-clamp-1">{item.description}</p>}
                 </div>
               </div>
               {item.status !== 'ACTIVE' && (

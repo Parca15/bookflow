@@ -67,3 +67,10 @@ describe('API services', () => {
     expect(res).toEqual({ data: 'ok' })
   })
 })
+
+describe('cashService.getOpen sin caja abierta', () => {
+  it('convierte el 204 en un error 404 para las pantallas', async () => {
+    api.get.mockResolvedValue({ status: 204, data: '' })
+    await expect(cashService.getOpen(3)).rejects.toMatchObject({ response: { status: 404 } })
+  })
+})

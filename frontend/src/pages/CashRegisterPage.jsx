@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
@@ -29,6 +30,14 @@ export default function CashRegisterPage() {
   const [selectedRegister, setSelectedRegister] = useState(null)
 
   useEffect(() => { loadData() }, [])
+
+  // "Caja cerrada · Toca para abrirla" en el Dashboard llega con ?abrir=1
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    if (loading || !searchParams.get('abrir')) return
+    if (!cashRegister) setShowOpen(true)
+    setSearchParams({}, { replace: true })
+  }, [loading])
 
   const loadData = async () => {
     try {
