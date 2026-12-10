@@ -29,6 +29,14 @@ public class WhatsappSession {
     @Column(columnDefinition = "TEXT")
     private String data;
 
+    /** Cuándo el cliente pidió hablar con una persona (null si el bot atiende). */
+    @Column(name = "handoff_at")
+    private LocalDateTime handoffAt;
+
+    /** Nombre del perfil de WhatsApp, para mostrarlo en la lista de chats que esperan asesor. */
+    @Column(name = "contact_name", length = 120)
+    private String contactName;
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 }

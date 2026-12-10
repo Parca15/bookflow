@@ -10,6 +10,7 @@ import { employeeService } from '../services/employeeService'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { fmt, toLocalISODate } from '../utils/format'
 import TeamTimeline from './TeamTimeline'
+import WhatsappHandoffs from '../components/WhatsappHandoffs'
 import DayLedger from './DayLedger'
 import { pendingBalance, upcomingCount, overdueAppointments } from './teamTimeline'
 
@@ -127,6 +128,8 @@ export default function DashboardPage() {
           </Kpi>
         </Link>
       </section>
+
+      {user?.role !== 'EMPLOYEE' && <WhatsappHandoffs />}
 
       {overdue.length > 0 && (
         <Link

@@ -97,6 +97,15 @@ public final class WhatsappMessages {
             + " con " + a.client().name() + ".";
     }
 
+    public static String handoffRequested(String name, String phone) {
+        return "🙋 *Un cliente quiere hablar con una persona*\n\n"
+            + "👤 " + (name == null || name.isBlank() ? "Sin nombre" : name.trim()) + "\n"
+            + "📱 +" + phone + "\n"
+            + "https://wa.me/" + phone + "\n\n"
+            + "Respóndele desde el WhatsApp del negocio. El bot no le contestará mientras tanto; "
+            + "puedes devolverlo al bot desde el inicio de Bookflow.";
+    }
+
     public static String test(String businessName) {
         return "✅ Mensaje de prueba de " + businessName + ". WhatsApp quedó conectado con Bookflow.";
     }

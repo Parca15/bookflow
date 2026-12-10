@@ -64,6 +64,31 @@ final class EvolutionWebhookParser {
         ));
     }
 
+    /**
+     * Mensaje que el negocio le escribió a un cliente desde el celular o la app de escritorio.
+     * Los que manda el bot (por la API) llegan con origen "web" y se ignoran.
+     */
+    static Optional<AgentMessage> agentMessage(JsonNode body) {
+        String instance = body.path("instance").asText(null);
+        JsonNode data = body.path("data");
+        if (data.isArray()) {
+            data = data.isEmpty() ? data.path(0) : data.get(0);
+        }
+        JsonNode key = data.path("key");
+        if (instance == null || !key.path("fromMe").asBoolean(false)) {
+            return Optional.empty();
+        }
+        String source = data.path("source").asText("").toLowerCase(Locale.ROOT);
+        if (!Set.of("android", "ios", "desktop").contains(source)) {
+            return Optional.empty();
+        }
+        String phone = phoneFrom(key, data);
+        return phone == null ? Optional.empty() : Optional.of(new AgentMessage(instance, phone));
+    }
+
+    record AgentMessage(String instance, String phone) {
+    }
+
     static Optional<WhatsappStatus> connectionState(JsonNode body) {
         String state = body.path("data").path("state").asText(null);
         return state == null ? Optional.empty() : Optional.of(EvolutionWhatsappProvider.mapState(state));
