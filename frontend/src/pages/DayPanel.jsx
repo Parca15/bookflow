@@ -2,6 +2,7 @@ import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { CalendarDays, Plus, Clock, CheckCircle, XCircle, DollarSign, CreditCard, FileText, Ticket } from 'lucide-react'
 import { fmt, statusColors, statusLabels } from './calendarHelpers'
+import { serviceName } from '../utils/format'
 import { useNavigate } from 'react-router-dom'
 import DepositPendingBadge from '../components/DepositPendingBadge'
 import toast from 'react-hot-toast'
@@ -99,7 +100,7 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                       <div className="flex flex-wrap gap-1 mt-1">
                         {apt.services.map((s, i) => (
                           <span key={i} className="text-xs text-apple-secondary bg-[var(--apple-card)] px-1.5 py-0.5 rounded">
-                            {s.catalogName}
+                            {serviceName(s)}
                           </span>
                         ))}
                       </div>

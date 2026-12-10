@@ -32,11 +32,11 @@ export default function HistoryTable({ history, onSelect }) {
                 <td className="py-3">{cr.openingDate?.split('T')[0]}</td>
                 <td className="py-3">{fmt(cr.openingAmount)}</td>
                 <td className="py-3">{cr.closingDate?.split('T')[0] || '-'}</td>
-                <td className="py-3">{cr.closingAmount ? fmt(cr.closingAmount) : '-'}</td>
+                <td className="py-3">{cr.closingAmount != null ? fmt(cr.closingAmount) : '-'}</td>
                 <td className="py-3 text-emerald-600">{fmt(cr.totalPayments)}</td>
                 <td className="py-3 text-red-500">{fmt(cr.totalExpenses)}</td>
                 <td className={`py-3 font-medium ${(cr.netResult || 0) >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>{fmt(cr.netResult)}</td>
-                <td className="py-3">{cr.expectedCashAmount ? fmt(cr.expectedCashAmount) : '-'}</td>
+                <td className="py-3">{cr.expectedCashAmount != null ? fmt(cr.expectedCashAmount) : '-'}</td>
                 <td className={`py-3 font-medium ${(cr.cashDifference || 0) >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
                   {cr.cashDifference != null ? fmt(cr.cashDifference) : '-'}
                 </td>

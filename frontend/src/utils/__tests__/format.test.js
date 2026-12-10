@@ -124,3 +124,27 @@ describe('matchesSearch', () => {
     expect(matchesSearch('zzz', 'Ana', null)).toBe(false)
   })
 })
+
+import { formatTime, serviceName, ROLE_LABELS } from '../format'
+
+describe('formatTime', () => {
+  it('quita los segundos', () => {
+    expect(formatTime('16:00:00')).toBe('16:00')
+    expect(formatTime('09:30')).toBe('09:30')
+    expect(formatTime(null)).toBe('')
+  })
+})
+
+describe('serviceName', () => {
+  it('usa serviceName del backend', () => {
+    expect(serviceName({ serviceName: 'Corte', catalogId: 2 })).toBe('Corte')
+    expect(serviceName({ catalogName: 'Barba' })).toBe('Barba')
+    expect(serviceName({ catalogId: 2 })).toBe('Servicio')
+  })
+})
+
+describe('ROLE_LABELS', () => {
+  it('roles en español', () => {
+    expect(ROLE_LABELS.MANAGER).toBe('Gerente')
+  })
+})

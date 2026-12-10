@@ -14,6 +14,7 @@ import {
   promotionToForm,
   validatePromotionForm,
   buildPromotionPayload,
+  isUsable,
 } from './promotionHelpers'
 import useConfirm from '../hooks/useConfirm'
 
@@ -124,7 +125,7 @@ export default function PromotionsPage() {
 
   const filtered =
     filter === 'active'
-      ? promotions.filter((p) => p.status === 'ACTIVE')
+      ? promotions.filter((p) => isUsable(p))
       : promotions
 
   if (loading) {
@@ -142,7 +143,7 @@ export default function PromotionsPage() {
         <div>
           <h1 className="text-3xl font-bold">Promociones</h1>
           <p className="text-apple-secondary mt-1">
-            {promotions.filter((p) => p.status === 'ACTIVE').length} activas de {promotions.length}
+            {promotions.filter((p) => isUsable(p)).length} activas de {promotions.length}
           </p>
         </div>
         <button onClick={openCreate} className="btn-primary">

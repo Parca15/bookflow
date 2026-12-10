@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
@@ -64,6 +65,8 @@ export default function CalendarPage() {
   const [savingPayment, setSavingPayment] = useState(false)
 
   const [paidAppointments, setPaidAppointments] = useState(new Set())
+  const [referenceLoaded, setReferenceLoaded] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const monthStart = startOfMonth(currentDate)
   const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 })
@@ -141,8 +144,28 @@ export default function CalendarPage() {
       if (cashRes.status === 'fulfilled') setCashOpen(cashRes.value.data)
     } catch (e) {
       toast.error('Error al cargar datos')
+    } finally {
+      setReferenceLoaded(true)
     }
   }
+
+  // Enlaces desde el Dashboard: ?fecha=YYYY-MM-DD abre ese día y ?nueva=1 abre el
+  // formulario de cita. Se aplican una vez, cuando ya hay clientes y servicios.
+  useEffect(() => {
+    if (!referenceLoaded) return
+    const fecha = searchParams.get('fecha')
+    const nueva = searchParams.get('nueva')
+    if (!fecha && !nueva) return
+    let day = new Date()
+    if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      const [y, m, d] = fecha.split('-').map(Number)
+      day = new Date(y, m - 1, d)
+      setSelectedDate(day)
+      setCurrentDate(day)
+    }
+    if (nueva) openCreateForm(day)
+    setSearchParams({}, { replace: true })
+  }, [referenceLoaded])
 
   const calendarDays = eachDayOfInterval({ start: gridStart, end: gridEnd })
 

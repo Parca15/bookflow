@@ -10,6 +10,17 @@ export function discountText(promo) {
     : `-${fmt(promo.discountValue)}`
 }
 
+// Una promoción activa cuya fecha de fin ya pasó no se puede usar: cuenta como vencida.
+export function isExpired(promo, now = new Date()) {
+  if (!promo?.endDate) return false
+  const end = new Date(promo.endDate)
+  return !Number.isNaN(end.getTime()) && end < now
+}
+
+export function isUsable(promo, now = new Date()) {
+  return promo?.status === 'ACTIVE' && !isExpired(promo, now)
+}
+
 // Valor para <input type="datetime-local"> (YYYY-MM-DDTHH:mm)
 export function toLocalInput(iso) {
   if (!iso) return ''

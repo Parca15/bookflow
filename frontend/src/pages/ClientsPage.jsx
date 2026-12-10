@@ -5,7 +5,7 @@ import { clientService } from '../services/clientService'
 import { BentoCard } from '../components/BentoCard'
 import Pagination from '../components/Pagination'
 import ConfirmDialog from '../components/ConfirmDialog'
-import { Users, Plus, Edit2, Trash2, RotateCcw, Search, X } from 'lucide-react'
+import { Users, Plus, Edit2, Trash2, RotateCcw, Ban, Search, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { matchesSearch } from '../utils/format'
 
@@ -228,7 +228,7 @@ export default function ClientsPage() {
                     className="px-3 py-1.5 bg-amber-500/20 text-amber-600 rounded-lg text-base font-medium hover:bg-amber-500/40"
                     title="Desactivar"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <Ban className="w-3 h-3" />
                   </button>
                   {(user.role === 'SUPER_ADMIN' || user.role === 'ADMIN') && (
                     <button

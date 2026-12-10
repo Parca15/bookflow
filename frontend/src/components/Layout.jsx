@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
+import { ROLE_LABELS } from '../utils/format'
 import { es } from 'date-fns/locale'
 import LoadingSpinner from './LoadingSpinner'
 import { prefetchPage } from '../pageLoaders'
@@ -29,13 +30,6 @@ import {
   ChevronDown,
 } from 'lucide-react'
 
-const ROLE_LABELS = {
-  SUPER_ADMIN: 'Super Admin',
-  ADMIN: 'Administrador',
-  MANAGER: 'Gerente',
-  RECEPTIONIST: 'Recepcionista',
-  EMPLOYEE: 'Empleado',
-}
 
 // "Día a día" siempre a la vista; "Administración" se pliega para que el menú no
 // abrume (se abre sola si estás en una de esas páginas y recuerda si la dejaste abierta).

@@ -98,3 +98,19 @@ describe('promotionHelpers', () => {
     expect(usagePercent({ maxUses: 3 })).toBe(0)
   })
 })
+
+import { isExpired, isUsable } from '../promotionHelpers'
+
+describe('isExpired / isUsable', () => {
+  const now = new Date('2026-12-10T12:00:00')
+  it('una promoción activa con fecha de fin pasada está vencida', () => {
+    const promo = { status: 'ACTIVE', endDate: '2026-10-21T23:09:00' }
+    expect(isExpired(promo, now)).toBe(true)
+    expect(isUsable(promo, now)).toBe(false)
+  })
+  it('vigente si la fecha de fin no ha llegado o no tiene', () => {
+    expect(isUsable({ status: 'ACTIVE', endDate: '2027-01-01T00:00:00' }, now)).toBe(true)
+    expect(isUsable({ status: 'ACTIVE' }, now)).toBe(true)
+    expect(isUsable({ status: 'INACTIVE' }, now)).toBe(false)
+  })
+})
