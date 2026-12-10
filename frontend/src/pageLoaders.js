@@ -4,12 +4,10 @@
 export const pageLoaders = {
   '/login': () => import('./pages/LoginPage'),
   '/': () => import('./pages/DashboardPage'),
-  '/appointments': () => import('./pages/AppointmentsPage'),
   '/calendar': () => import('./pages/CalendarPage'),
   '/cash': () => import('./pages/CashRegisterPage'),
   '/clients': () => import('./pages/ClientsPage'),
   '/reports': () => import('./pages/ReportsPage'),
-  '/payments': () => import('./pages/PaymentsPage'),
   '/expenses': () => import('./pages/ExpensesPage'),
   '/catalog': () => import('./pages/CatalogPage'),
   '/employees': () => import('./pages/EmployeesPage'),

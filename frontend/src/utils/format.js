@@ -64,9 +64,6 @@ export const statusColors = {
   CLOSED: 'bg-gray-100 text-gray-700',
 }
 
-// Solo los estados que puede tener una cita (para leyendas y filtros).
-export const APPOINTMENT_STATUSES = ['SCHEDULED', 'COMPLETED', 'CANCELLED']
-
 export const statusLabels = {
   SCHEDULED: 'Programada',
   COMPLETED: 'Completada',

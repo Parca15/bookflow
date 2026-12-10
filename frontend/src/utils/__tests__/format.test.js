@@ -125,7 +125,7 @@ describe('matchesSearch', () => {
   })
 })
 
-import { formatTime, serviceName, APPOINTMENT_STATUSES, ROLE_LABELS } from '../format'
+import { formatTime, serviceName, ROLE_LABELS } from '../format'
 
 describe('formatTime', () => {
   it('quita los segundos', () => {
@@ -143,9 +143,8 @@ describe('serviceName', () => {
   })
 })
 
-describe('APPOINTMENT_STATUSES y ROLE_LABELS', () => {
-  it('solo estados de cita y roles en español', () => {
-    expect(APPOINTMENT_STATUSES).toEqual(['SCHEDULED', 'COMPLETED', 'CANCELLED'])
+describe('ROLE_LABELS', () => {
+  it('roles en español', () => {
     expect(ROLE_LABELS.MANAGER).toBe('Gerente')
   })
 })
