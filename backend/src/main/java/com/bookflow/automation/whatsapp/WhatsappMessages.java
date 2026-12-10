@@ -97,6 +97,13 @@ public final class WhatsappMessages {
             + " con " + a.client().name() + ".";
     }
 
+    public static String ratingRequest(AppointmentEventPayload p) {
+        Appointment a = p.appointment();
+        return "¡Gracias por visitarnos en *" + p.company().name() + "*, " + firstName(a.client().name()) + "! 💈\n\n"
+            + "¿Cómo te fue" + (a.employee() == null ? "" : " con " + firstName(a.employee().name())) + "? "
+            + "Responde con un número del *1* (malo) al *5* (excelente).";
+    }
+
     public static String handoffRequested(String name, String phone) {
         return "🙋 *Un cliente quiere hablar con una persona*\n\n"
             + "👤 " + (name == null || name.isBlank() ? "Sin nombre" : name.trim()) + "\n"

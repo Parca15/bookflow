@@ -35,7 +35,7 @@ const business = {
 const whatsapp = {
   serverConfigured: true, inboundConfigured: true, provider: 'NONE', status: 'DISCONNECTED',
   connectedNumber: null, enabled: false, notifyCreated: true, notifyRescheduled: true,
-  notifyCancelled: true, notifyEmployee: true, remindClient: true, remindEmployee: true, reminderHoursBefore: 24, botEnabled: true,
+  notifyCancelled: true, notifyEmployee: true, remindClient: true, remindEmployee: true, reminderHoursBefore: 24, botEnabled: true, askRating: true, afterHoursNotice: true,
 }
 
 describe('SettingsPage', () => {

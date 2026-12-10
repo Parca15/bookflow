@@ -43,6 +43,8 @@ public class WhatsappSettingsService {
         integration.setRemindEmployee(request.remindEmployee());
         integration.setReminderHoursBefore(request.reminderHoursBefore());
         integration.setBotEnabled(request.botEnabled());
+        integration.setAskRating(request.askRating());
+        integration.setAfterHoursNotice(request.afterHoursNotice());
         return toResponse(integrationRepository.save(integration));
     }
 
@@ -161,7 +163,9 @@ public class WhatsappSettingsService {
             ci.isRemindClient(),
             ci.isRemindEmployee(),
             ci.getReminderHoursBefore(),
-            ci.isBotEnabled()
+            ci.isBotEnabled(),
+            ci.isAskRating(),
+            ci.isAfterHoursNotice()
         );
     }
 

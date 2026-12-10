@@ -26,6 +26,8 @@ export const DEFAULT_WHATSAPP = {
   remindEmployee: true,
   reminderHoursBefore: 24,
   botEnabled: true,
+  askRating: true,
+  afterHoursNotice: true,
 }
 
 /** Devuelve un mensaje de error o null si el archivo sirve como logo. */
