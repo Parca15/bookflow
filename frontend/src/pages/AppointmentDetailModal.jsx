@@ -1,5 +1,6 @@
 import { X, CheckCircle, XCircle, Clock } from 'lucide-react'
 import { statusColors, statusLabels } from './appointmentsHelpers'
+import { formatTime, serviceName } from '../utils/format'
 
 export default function AppointmentDetailModal({ appointment, clientMap, employeeMap, onClose, onAction }) {
   if (!appointment) return null
@@ -25,7 +26,7 @@ export default function AppointmentDetailModal({ appointment, clientMap, employe
           </div>
           <div className="flex items-center justify-between">
             <span className="text-base text-apple-secondary">Fecha y hora</span>
-            <span className="text-base">{appointment.appointmentDate} · {appointment.startTime} - {appointment.endTime || '—'}</span>
+            <span className="text-base">{appointment.appointmentDate} · {formatTime(appointment.startTime)} - {formatTime(appointment.endTime) || '—'}</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-base text-apple-secondary">Estado</span>
@@ -37,7 +38,7 @@ export default function AppointmentDetailModal({ appointment, clientMap, employe
             <div className="flex flex-wrap gap-1 pt-1">
               {appointment.services.map((s, i) => (
                 <span key={i} className="px-2 py-0.5 bg-apple-hover rounded text-base text-apple-text">
-                  {s.serviceName || s.catalogName}
+                  {serviceName(s)}
                 </span>
               ))}
             </div>

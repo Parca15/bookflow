@@ -26,12 +26,32 @@ export function clientName(client) {
   return 'Sin nombre'
 }
 
+// "16:00:00" -> "16:00". El backend envía las horas con segundos.
+export function formatTime(timeStr) {
+  if (!timeStr) return ''
+  return String(timeStr).slice(0, 5)
+}
+
+// Nombre de un servicio dentro de una cita: el backend lo envía como serviceName.
+export function serviceName(service) {
+  if (!service) return ''
+  return service.serviceName || service.catalogName || service.name || 'Servicio'
+}
+
 export function addMinutes(timeStr, minutes) {
   const [hours, mins] = timeStr.split(':').map(Number)
   const totalMins = hours * 60 + mins + minutes
   const h = Math.floor(totalMins / 60) % 24
   const m = totalMins % 60
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+export const ROLE_LABELS = {
+  SUPER_ADMIN: 'Super Admin',
+  ADMIN: 'Administrador',
+  MANAGER: 'Gerente',
+  RECEPTIONIST: 'Recepcionista',
+  EMPLOYEE: 'Empleado',
 }
 
 export const statusColors = {
@@ -43,6 +63,9 @@ export const statusColors = {
   OPEN: 'bg-green-100 text-green-700',
   CLOSED: 'bg-gray-100 text-gray-700',
 }
+
+// Solo los estados que puede tener una cita (para leyendas y filtros).
+export const APPOINTMENT_STATUSES = ['SCHEDULED', 'COMPLETED', 'CANCELLED']
 
 export const statusLabels = {
   SCHEDULED: 'Programada',

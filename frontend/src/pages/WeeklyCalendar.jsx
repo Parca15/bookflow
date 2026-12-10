@@ -2,6 +2,7 @@ import { format, isToday } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { CreditCard } from 'lucide-react'
 import { statusColors, START_HOUR, HOUR_HEIGHT, PX_PER_MIN, getSlot } from './appointmentsHelpers'
+import { formatTime } from '../utils/format'
 
 const END_HOUR = 21
 
@@ -51,10 +52,10 @@ export default function WeeklyCalendar({ days, byDay, clientMap, employeeMap, on
                         onClick={(e) => { e.stopPropagation(); onSelectApt(apt) }}
                         className={`absolute rounded-lg border px-1 lg:px-2 py-1 overflow-hidden hover:brightness-125 transition ${statusColors[apt.status]}`}
                         style={{ top, height, left: `${laneLeft + 0.5}%`, width: `${laneW - 1}%` }}
-                        title={`${clientMap[apt.clientId] || ''} · ${apt.startTime}`}
+                        title={`${clientMap[apt.clientId] || ''} · ${formatTime(apt.startTime)}`}
                       >
                         <p className="text-xs lg:text-sm font-semibold truncate">{clientMap[apt.clientId] || `Cliente #${apt.clientId}`}</p>
-                        <p className="text-xs lg:text-sm truncate opacity-80">{apt.startTime} · {employeeMap[apt.employeeId] || `#${apt.employeeId}`}</p>
+                        <p className="text-xs lg:text-sm truncate opacity-80">{formatTime(apt.startTime)} · {employeeMap[apt.employeeId] || `#${apt.employeeId}`}</p>
                         {apt.status === 'COMPLETED' && (
                           <div className="absolute bottom-0 left-0 right-0 p-1 lg:p-2">
                             <button

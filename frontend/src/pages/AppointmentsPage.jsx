@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext'
 import { appointmentService } from '../services/appointmentService'
 import LoadingSpinner from '../components/LoadingSpinner'
-import { toLocalISODate } from '../utils/format'
+import { toLocalISODate, APPOINTMENT_STATUSES } from '../utils/format'
 import WeeklyCalendar from './WeeklyCalendar'
 import AppointmentDetailModal from './AppointmentDetailModal'
 import CreateAppointmentModal from './CreateAppointmentModal'
@@ -150,8 +150,8 @@ export default function AppointmentsPage() {
       </div>
 
       <div className="flex flex-wrap gap-3 mb-4 text-base">
-        {Object.entries(statusLabels).map(([k, label]) => (
-          <span key={k} className={`px-2 py-1 rounded-lg border ${statusColors[k]}`}>{label}</span>
+        {APPOINTMENT_STATUSES.map((k) => (
+          <span key={k} className={`px-2 py-1 rounded-lg border ${statusColors[k]}`}>{statusLabels[k]}</span>
         ))}
       </div>
 

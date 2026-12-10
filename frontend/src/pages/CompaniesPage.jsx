@@ -8,6 +8,7 @@ import {
   Edit2,
   Trash2,
   RotateCcw,
+  Ban,
   Search,
   X,
 } from 'lucide-react'
@@ -220,7 +221,7 @@ export default function CompaniesPage() {
                   className="px-3 py-1.5 bg-amber-500/20 text-amber-600 rounded-lg text-base font-medium hover:bg-amber-500/40"
                   title="Desactivar"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <Ban className="w-3 h-3" />
                 </button>
               ) : (
                 <>

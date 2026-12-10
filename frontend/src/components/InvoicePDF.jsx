@@ -1,6 +1,6 @@
 import { downloadPdf } from '../utils/pdf'
 import { X, Download, Ticket } from 'lucide-react'
-import { fmt, methodLabels } from '../utils/format'
+import { fmt, methodLabels, clientName, serviceName, formatTime } from '../utils/format'
 
 export default function InvoicePDF({ appointment, client, company, services, payments, totalPaid, balance, onClose }) {
   const subtotal = services.reduce((acc, s) => acc + (parseFloat(s.price) || 0), 0)
@@ -57,7 +57,7 @@ export default function InvoicePDF({ appointment, client, company, services, pay
             <div>
               <h4 className="text-gray-500 text-sm font-semibold mb-2">Cliente</h4>
               <div className="text-sm space-y-1">
-                <div><strong>Nombre:</strong> {client?.fullName || '—'}</div>
+                <div><strong>Nombre:</strong> {client ? clientName(client) : '—'}</div>
                 <div><strong>Documento:</strong> {client?.documentNumber || '—'}</div>
                 <div><strong>Teléfono:</strong> {client?.phone || '—'}</div>
               </div>
@@ -67,6 +67,9 @@ export default function InvoicePDF({ appointment, client, company, services, pay
               <div className="text-sm space-y-1">
                 <div><strong>N° Factura:</strong> {invoiceNumber}</div>
                 <div><strong>Fecha:</strong> {issueDate}</div>
+                {appointment.appointmentDate && (
+                  <div><strong>Cita:</strong> {appointment.appointmentDate} · {formatTime(appointment.startTime)}</div>
+                )}
                 <div>
                   <strong>Estado:</strong>{' '}
                   <span className={balance > 0 ? 'text-amber-600 font-semibold' : 'text-emerald-600 font-semibold'}>
@@ -93,7 +96,7 @@ export default function InvoicePDF({ appointment, client, company, services, pay
             <tbody>
               {services.map((s, i) => (
                 <tr key={i} className="border-b border-gray-100">
-                  <td className="py-2">{s.catalogName || s.name || `Servicio #${s.catalogId}`}</td>
+                  <td className="py-2">{serviceName(s)}</td>
                   <td className="text-right py-2">{fmt(s.price)}</td>
                 </tr>
               ))}

@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { appointmentService } from '../services/appointmentService'
 import { paymentService } from '../services/paymentService'
 import { cashService } from '../services/cashService'
-import { fmt, statusLabels, methodLabels, formatNumberWithDots, parseFormattedNumber } from '../utils/format'
+import { fmt, statusLabels, methodLabels, formatNumberWithDots, parseFormattedNumber, formatTime, serviceName, clientName } from '../utils/format'
 import { BentoCard } from '../components/BentoCard'
 import Pagination from '../components/Pagination'
 import {
@@ -79,7 +79,7 @@ export default function PaymentsPage() {
       if (cashRes.status === 'fulfilled') setCashOpen(cashRes.value.data)
       if (clientRes.status === 'fulfilled') {
         const map = {}
-        ;(clientRes.value.data || []).forEach((c) => { map[c.id] = c.fullName })
+        ;(clientRes.value.data || []).forEach((c) => { map[c.id] = clientName(c) })
         setClientMap(map)
       }
     } catch (e) {
@@ -229,14 +229,14 @@ export default function PaymentsPage() {
               <Calendar className="w-4 h-4" />
               <span>{apt.appointmentDate}</span>
               <Clock className="w-4 h-4 ml-2" />
-              <span>{apt.startTime}</span>
+              <span>{formatTime(apt.startTime)}</span>
             </div>
 
             {apt.services?.length > 0 && (
               <div className="flex flex-wrap gap-1 mb-4">
                 {apt.services.map((s, i) => (
                   <span key={i} className="px-2 py-0.5 bg-apple-card rounded text-xs text-gray-300">
-                    {s.catalogName}
+                    {serviceName(s)}
                   </span>
                 ))}
               </div>

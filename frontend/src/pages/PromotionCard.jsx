@@ -1,11 +1,12 @@
 import { Tag, Edit2 } from 'lucide-react'
 import { fmt } from '../utils/format'
-import { TYPE_LABELS, TYPE_ICONS, discountText, usagePercent, formatPeriod } from './promotionHelpers'
+import { TYPE_LABELS, TYPE_ICONS, discountText, usagePercent, formatPeriod, isExpired } from './promotionHelpers'
 
 export default function PromotionCard({ promo, onEdit, onDeactivate }) {
   const Icon = TYPE_ICONS[promo.type] || Tag
   const usagePct = usagePercent(promo)
-  const isActive = promo.status === 'ACTIVE'
+  const expired = isExpired(promo)
+  const isActive = promo.status === 'ACTIVE' && !expired
 
   return (
     <div className={`bg-[var(--apple-card)] rounded-2xl border p-3 transition-colors ${
@@ -20,7 +21,10 @@ export default function PromotionCard({ promo, onEdit, onDeactivate }) {
           </div>
           <div>
             <p className="font-semibold">{promo.name}</p>
-            <p className="text-base text-apple-secondary">{TYPE_LABELS[promo.type]}</p>
+            <p className="text-base text-apple-secondary">
+              {TYPE_LABELS[promo.type]}
+              {expired && <span className="ml-2 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 text-sm">Vencida</span>}
+            </p>
           </div>
         </div>
         {promo.code && (
@@ -68,7 +72,7 @@ export default function PromotionCard({ promo, onEdit, onDeactivate }) {
         >
           <Edit2 className="w-3 h-3" />Editar
         </button>
-        {isActive && (
+        {promo.status === 'ACTIVE' && (
           <button
             onClick={() => onDeactivate(promo)}
             className="px-3 py-1.5 bg-red-500/20 text-red-600 rounded-lg text-base font-medium hover:bg-red-500/40"
