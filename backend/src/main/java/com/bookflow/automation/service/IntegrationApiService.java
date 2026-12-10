@@ -175,6 +175,38 @@ public class IntegrationApiService {
             .toList();
     }
 
+    /** Profesional activo de la empresa con ese número de WhatsApp, si lo hay. */
+    @Transactional(readOnly = true)
+    public Optional<EmployeeItem> findEmployeeByPhone(Long companyId, String phone) {
+        String country = properties.getDefaultCountryCode();
+        if (PhoneNumbers.toWhatsapp(phone, country) == null) {
+            return Optional.empty();
+        }
+        return employeeRepository.findAllByCompanyIdAndStatus(companyId, EmployeeStatus.ACTIVE)
+            .stream()
+            .filter(e -> PhoneNumbers.sameNumber(e.getPhone(), phone, country))
+            .min(Comparator.comparing(Employee::getId))
+            .map(e -> new EmployeeItem(e.getId(), e.getName(), e.getPosition()));
+    }
+
+    /** Citas programadas de un profesional entre dos fechas (incluidas), en orden. */
+    @Transactional(readOnly = true)
+    public List<AgendaItem> employeeAgenda(Long companyId, Long employeeId, LocalDate from, LocalDate to) {
+        return automationAppointmentRepository
+            .findAgendaByEmployee(companyId, employeeId, AppointmentStatus.SCHEDULED, from, to)
+            .stream()
+            .map(a -> new AgendaItem(
+                a.getId(),
+                a.getAppointmentDate(),
+                a.getStartTime(),
+                a.getEndTime(),
+                (a.getClient().getFirstName() + " " + a.getClient().getLastName()).trim(),
+                a.getClient().getPhone(),
+                a.getServices().stream().map(i -> i.getCatalog().getName()).toList()
+            ))
+            .toList();
+    }
+
     public void cancelAppointment(Long companyId, Long appointmentId, String phone) {
         Appointment appointment = appointmentRepository.findByIdAndCompanyId(appointmentId, companyId)
             .orElseThrow(() -> new ResourceNotFoundException("No se encontró la cita."));

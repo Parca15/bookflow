@@ -38,6 +38,7 @@ public class WhatsappSettingsService {
         integration.setNotifyCreated(request.notifyCreated());
         integration.setNotifyRescheduled(request.notifyRescheduled());
         integration.setNotifyCancelled(request.notifyCancelled());
+        integration.setNotifyEmployee(request.notifyEmployee());
         integration.setRemindClient(request.remindClient());
         integration.setRemindEmployee(request.remindEmployee());
         integration.setReminderHoursBefore(request.reminderHoursBefore());
@@ -156,6 +157,7 @@ public class WhatsappSettingsService {
             ci.isNotifyCreated(),
             ci.isNotifyRescheduled(),
             ci.isNotifyCancelled(),
+            ci.isNotifyEmployee(),
             ci.isRemindClient(),
             ci.isRemindEmployee(),
             ci.getReminderHoursBefore(),

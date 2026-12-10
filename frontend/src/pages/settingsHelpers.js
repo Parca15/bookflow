@@ -19,6 +19,7 @@ export const DEFAULT_WHATSAPP = {
   notifyCreated: true,
   notifyRescheduled: true,
   notifyCancelled: true,
+  notifyEmployee: true,
   remindClient: true,
   remindEmployee: true,
   reminderHoursBefore: 24,

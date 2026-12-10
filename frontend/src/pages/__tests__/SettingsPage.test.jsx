@@ -35,7 +35,7 @@ const business = {
 const whatsapp = {
   serverConfigured: true, inboundConfigured: true, provider: 'NONE', status: 'DISCONNECTED',
   connectedNumber: null, enabled: false, notifyCreated: true, notifyRescheduled: true,
-  notifyCancelled: true, remindClient: true, remindEmployee: true, reminderHoursBefore: 24, botEnabled: true,
+  notifyCancelled: true, notifyEmployee: true, remindClient: true, remindEmployee: true, reminderHoursBefore: 24, botEnabled: true,
 }
 
 describe('SettingsPage', () => {
@@ -92,11 +92,12 @@ describe('SettingsPage', () => {
 
     await user.click(await screen.findByLabelText(/Enviar avisos por WhatsApp/))
     await user.click(screen.getByLabelText(/Recordatorio al profesional/))
+    await user.click(screen.getByLabelText(/Avisar al profesional de sus citas/))
     await user.selectOptions(screen.getByLabelText('Enviar recordatorio'), '3')
     await user.click(screen.getByRole('button', { name: 'Guardar avisos' }))
 
     await waitFor(() => expect(settingsService.updateWhatsapp).toHaveBeenCalledWith(
-      expect.objectContaining({ enabled: true, remindEmployee: false, reminderHoursBefore: 3 }),
+      expect.objectContaining({ enabled: true, remindEmployee: false, notifyEmployee: false, reminderHoursBefore: 3 }),
     ))
   })
 

@@ -105,6 +105,9 @@ public class Appointment {
     @Transient
     private LocalTime loadedStartTime;
 
+    @Transient
+    private Long loadedEmployeeId;
+
     @OneToMany(
         mappedBy = "appointment",
         cascade = CascadeType.ALL,
