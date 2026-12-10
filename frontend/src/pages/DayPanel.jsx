@@ -2,7 +2,9 @@ import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { CalendarDays, Plus, Clock, CheckCircle, XCircle, DollarSign, CreditCard, FileText, Ticket } from 'lucide-react'
 import { fmt, statusColors, statusLabels } from './calendarHelpers'
+import { serviceName } from '../utils/format'
 import { useNavigate } from 'react-router-dom'
+import DepositPendingBadge from '../components/DepositPendingBadge'
 import toast from 'react-hot-toast'
 import useConfirm from '../hooks/useConfirm'
 
@@ -13,9 +15,12 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
   // Cancelar una cita no se puede deshacer desde aquí: pedimos confirmación
   const handleCancelClick = async (apt) => {
     const who = clientMap[apt.clientId] || `Cliente #${apt.clientId}`
+    // Cancelar una cita anula sus pagos: dejan de sumar en la caja y en los reportes.
+    const voidsPayment = apt.status === 'COMPLETED' || paidAppointments.has(apt.id)
     const ok = await confirm({
       title: 'Cancelar cita',
-      message: `¿Cancelar la cita de ${who} a las ${apt.startTime?.slice(0, 5)}?`,
+      message: `¿Cancelar la cita de ${who} a las ${apt.startTime?.slice(0, 5)}?`
+        + (voidsPayment ? ' Los pagos de esta cita se anularán y dejarán de contar en la caja y en los reportes.' : ''),
       confirmText: 'Sí, cancelar cita',
       danger: true,
     })
@@ -85,6 +90,7 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                     <p className="text-sm font-medium mt-1">
                       {clientMap[apt.clientId] || `Cliente #${apt.clientId}`}
                     </p>
+                    <DepositPendingBadge appointment={apt} className="mt-1 mr-1" />
                     {isFullyPaid && !isCancelled && (
                       <span className="inline-flex items-center gap-1 mt-1 text-xs font-medium text-emerald-700 bg-emerald-500/10 px-1.5 py-0.5 rounded">
                         <CheckCircle className="w-3 h-3" />Pagada
@@ -94,7 +100,7 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                       <div className="flex flex-wrap gap-1 mt-1">
                         {apt.services.map((s, i) => (
                           <span key={i} className="text-xs text-apple-secondary bg-[var(--apple-card)] px-1.5 py-0.5 rounded">
-                            {s.catalogName}
+                            {serviceName(s)}
                           </span>
                         ))}
                       </div>

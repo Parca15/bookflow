@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { promotionService } from '../services/promotionService'
-import { catalogService } from '../services/catalogService'
 import { BentoStatCard } from '../components/BentoCard'
 import { Percent, Ticket, Plus } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -14,11 +14,13 @@ import {
   promotionToForm,
   validatePromotionForm,
   buildPromotionPayload,
+  isUsable,
 } from './promotionHelpers'
 import useConfirm from '../hooks/useConfirm'
 
 export default function PromotionsPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const [confirm, confirmDialog] = useConfirm()
   const [promotions, setPromotions] = useState([])
   const [catalog, setCatalog] = useState([])
@@ -42,7 +44,7 @@ export default function PromotionsPage() {
     try {
       const [promoRes, catRes] = await Promise.allSettled([
         promotionService.getAll(user.companyId),
-        catalogService.getAll(user.companyId),
+        cachedApi.catalog(user.companyId),
       ])
       if (promoRes.status === 'fulfilled') setPromotions(promoRes.value.data || [])
       else toast.error('Error al cargar promociones')
@@ -123,7 +125,7 @@ export default function PromotionsPage() {
 
   const filtered =
     filter === 'active'
-      ? promotions.filter((p) => p.status === 'ACTIVE')
+      ? promotions.filter((p) => isUsable(p))
       : promotions
 
   if (loading) {
@@ -141,7 +143,7 @@ export default function PromotionsPage() {
         <div>
           <h1 className="text-3xl font-bold">Promociones</h1>
           <p className="text-apple-secondary mt-1">
-            {promotions.filter((p) => p.status === 'ACTIVE').length} activas de {promotions.length}
+            {promotions.filter((p) => isUsable(p)).length} activas de {promotions.length}
           </p>
         </div>
         <button onClick={openCreate} className="btn-primary">

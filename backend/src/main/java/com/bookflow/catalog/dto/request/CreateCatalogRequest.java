@@ -23,4 +23,11 @@ public class CreateCatalogRequest {
     @NotNull
     @Positive
     private Integer durationMinutes;
+
+    /** Exige abono al agendar. Si viene vacío se toma como false. */
+    private Boolean depositRequired;
+
+    /** Valor del abono; obligatorio si depositRequired es true y no puede superar el precio. */
+    @DecimalMin(value = "0.0", inclusive = false, message = "El abono debe ser mayor que cero.")
+    private BigDecimal depositAmount;
 }

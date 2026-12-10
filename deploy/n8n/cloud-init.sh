@@ -7,7 +7,7 @@
 # WHATSAPP_WEBHOOK_TOKEN deben ser LOS MISMOS valores que pongas en Render.
 #   openssl rand -hex 32   → EVOLUTION_API_KEY
 #   openssl rand -hex 24   → WHATSAPP_WEBHOOK_TOKEN
-BOOKFLOW_API_URL="https://bookflow-api-ki89.onrender.com"
+BOOKFLOW_API_URL="https://bookflow-api-ohio.onrender.com"
 EVOLUTION_API_KEY=""
 WHATSAPP_WEBHOOK_TOKEN=""
 REPO_URL="https://github.com/Parca15/bookflow.git"

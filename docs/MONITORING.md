@@ -97,7 +97,7 @@ Variables del repositorio (Settings > Secrets and variables > Actions > **Variab
 
 | Variable | Valor |
 |---|---|
-| `BACKEND_URL` | `https://bookflow-api-ki89.onrender.com` (ya la usa el keep-alive) |
+| `BACKEND_URL` | `https://bookflow-api-ohio.onrender.com` (ya la usa el keep-alive) |
 | `FRONTEND_URL` | `https://bookflow.h6cy6knypg.workers.dev` |
 
 ### Correos de GitHub

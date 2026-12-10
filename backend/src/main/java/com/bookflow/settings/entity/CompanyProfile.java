@@ -36,6 +36,16 @@ public class CompanyProfile {
     @Column(name = "logo_data_url", columnDefinition = "TEXT")
     private String logoDataUrl;
 
+    /** Datos de pago del abono que el bot de WhatsApp le envía al cliente. */
+    @Column(name = "deposit_instructions", length = 500)
+    private String depositInstructions;
+
+    /** Horas para pagar el abono de una cita del bot antes de cancelarla sola. 0 = nunca. */
+    @Column(name = "deposit_cancel_hours", nullable = false)
+    private int depositCancelHours = DEFAULT_DEPOSIT_CANCEL_HOURS;
+
+    public static final int DEFAULT_DEPOSIT_CANCEL_HOURS = 2;
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 

@@ -18,7 +18,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    private static final int MAX_REQUESTS_PER_MINUTE = 30;
+    // Por IP y ruta. En un salón todo el equipo suele salir a internet con la misma
+    // IP (el Wi-Fi del local), y una sola persona navegando rápido ya hace varias
+    // llamadas a la misma ruta por minuto. Con 30 se veían errores 429 en uso normal.
+    private static final int MAX_REQUESTS_PER_MINUTE = 120;
     private static final int LOGIN_MAX_REQUESTS = 5;
     private static final long WINDOW_MS = 60_000;
     // Por encima de este tamaño se borran los contadores vencidos, para que el

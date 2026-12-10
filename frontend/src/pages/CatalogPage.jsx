@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { catalogService } from '../services/catalogService'
 import { fmt, formatNumberWithDots, parseFormattedNumber, matchesSearch } from '../utils/format'
@@ -14,14 +15,16 @@ import {
   DollarSign,
   Search,
   X,
+  Wallet,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import useConfirm from '../hooks/useConfirm'
 
-const EMPTY_FORM = { name: '', price: '', durationMinutes: '' }
+const EMPTY_FORM = { name: '', price: '', durationMinutes: '', depositRequired: false, depositAmount: '' }
 
 export default function CatalogPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const [confirm, confirmDialog] = useConfirm()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -63,6 +66,8 @@ export default function CatalogPage() {
       name: item.name || '',
       price: String(item.price ?? ''),
       durationMinutes: String(item.durationMinutes ?? ''),
+      depositRequired: !!item.depositRequired,
+      depositAmount: item.depositAmount != null ? String(Math.round(item.depositAmount)) : '',
     })
     setShowForm(true)
   }
@@ -82,19 +87,28 @@ export default function CatalogPage() {
     if (!form.name.trim()) return toast.error('El nombre es requerido')
     if (!form.price || parseFloat(form.price) <= 0) return toast.error('Precio inválido')
     if (!form.durationMinutes || parseInt(form.durationMinutes) <= 0) return toast.error('Duración inválida')
+    if (form.depositRequired) {
+      const deposit = parseFloat(form.depositAmount)
+      if (!deposit || deposit <= 0) return toast.error('Indica el valor del abono')
+      if (deposit > parseFloat(form.price)) return toast.error('El abono no puede ser mayor que el precio')
+    }
 
     const payload = {
       name: form.name.trim(),
       price: parseFloat(form.price),
       durationMinutes: parseInt(form.durationMinutes),
+      depositRequired: form.depositRequired,
+      depositAmount: form.depositRequired ? parseFloat(form.depositAmount) : null,
     }
     setSaving(true)
     try {
       if (editing) {
         await catalogService.update(user.companyId, editing.id, payload)
+        cachedApi.invalidate('catalog', user.companyId)
         toast.success('Servicio actualizado')
       } else {
         await catalogService.create(user.companyId, payload)
+        cachedApi.invalidate('catalog', user.companyId)
         toast.success('Servicio creado')
       }
       setShowForm(false)
@@ -110,6 +124,7 @@ export default function CatalogPage() {
     if (!(await confirm({ title: 'Desactivar servicio', message: `¿Desactivar "${item.name}"? Podrás reactivarlo después.`, confirmText: 'Desactivar' }))) return
     try {
       await catalogService.delete(user.companyId, item.id)
+      cachedApi.invalidate('catalog', user.companyId)
       toast.success('Servicio desactivado')
       loadItems()
     } catch (err) {
@@ -120,6 +135,7 @@ export default function CatalogPage() {
   const handleActivate = async (item) => {
     try {
       await catalogService.activate(user.companyId, item.id)
+      cachedApi.invalidate('catalog', user.companyId)
       toast.success('Servicio reactivado')
       loadItems()
     } catch (err) {
@@ -177,7 +193,7 @@ export default function CatalogPage() {
                 </div>
                 <div>
                   <p className="font-semibold">{item.name}</p>
-                  <p className="text-base text-apple-secondary">#{item.id}</p>
+                  {item.description && <p className="text-base text-apple-secondary line-clamp-1">{item.description}</p>}
                 </div>
               </div>
               {item.status !== 'ACTIVE' && (
@@ -194,6 +210,12 @@ export default function CatalogPage() {
                 <Clock className="w-5 h-5" />
                 <span>{item.durationMinutes} min</span>
               </div>
+              {item.depositRequired && (
+                <div className="flex items-center gap-2 text-amber-700">
+                  <Wallet className="w-5 h-5" />
+                  <span>Exige abono de {fmt(item.depositAmount)}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex gap-2">
@@ -281,6 +303,37 @@ export default function CatalogPage() {
                     required
                   />
                 </div>
+              </div>
+              <div className="rounded-xl border border-apple-border p-3 space-y-3">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="mt-1 w-4 h-4 accent-brand-500"
+                    checked={form.depositRequired}
+                    onChange={(e) => setForm({ ...form, depositRequired: e.target.checked })}
+                  />
+                  <span>
+                    <span className="font-medium">Exigir abono para agendar</span>
+                    <span className="block text-sm text-apple-secondary">
+                      En la app no se podrá agendar sin registrar el abono. Por WhatsApp, el bot le pide el abono al cliente.
+                    </span>
+                  </span>
+                </label>
+                {form.depositRequired && (
+                  <div>
+                    <label className="label" htmlFor="svc-deposit">Valor del abono (COP)</label>
+                    <input
+                      id="svc-deposit"
+                      type="text"
+                      inputMode="numeric"
+                      className="input-field"
+                      value={formatNumberWithDots(form.depositAmount)}
+                      onChange={(e) => setForm({ ...form, depositAmount: parseFormattedNumber(e.target.value) })}
+                      placeholder="10.000"
+                      required
+                    />
+                  </div>
+                )}
               </div>
               <button type="submit" disabled={saving} className="btn-primary w-full justify-center disabled:opacity-50">
                 {saving ? 'Guardando...' : editing ? 'Actualizar' : 'Crear'}

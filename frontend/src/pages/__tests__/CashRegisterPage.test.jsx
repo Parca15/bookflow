@@ -91,6 +91,20 @@ describe('CashRegisterPage', () => {
     expect(toast.success).toHaveBeenCalledWith('Caja cerrada')
   })
 
+  it('computes the expected cash while the register is still open', async () => {
+    // El backend solo llena expectedCashAmount al cerrar: con la caja abierta llega null.
+    cashService.getOpen.mockResolvedValue({ data: {
+      ...openRegister, expectedCashAmount: null, totalCashPayments: 25000, totalCashExpenses: 15000,
+    } })
+    const user = userEvent.setup()
+    renderWithProviders(<CashRegisterPage />)
+
+    await user.click(await screen.findByRole('button', { name: /Cerrar caja/ }))
+    expect(screen.getByText(/Efectivo esperado:/).textContent).toMatch(/\$\s?110\.000/)
+    await user.type(screen.getByLabelText('Monto de cierre (efectivo físico)'), '110000')
+    expect(screen.getByText(/Diferencia:/).textContent).toMatch(/\$\s?0/)
+  })
+
   it('does not close without an amount', async () => {
     cashService.getOpen.mockResolvedValue({ data: openRegister })
     const user = userEvent.setup()

@@ -12,12 +12,10 @@ import { pageLoaders } from './pageLoaders'
 
 const LoginPage = lazy(pageLoaders['/login'])
 const DashboardPage = lazy(pageLoaders['/'])
-const AppointmentsPage = lazy(pageLoaders['/appointments'])
 const CalendarPage = lazy(pageLoaders['/calendar'])
 const CashRegisterPage = lazy(pageLoaders['/cash'])
 const ClientsPage = lazy(pageLoaders['/clients'])
 const ReportsPage = lazy(pageLoaders['/reports'])
-const PaymentsPage = lazy(pageLoaders['/payments'])
 const ExpensesPage = lazy(pageLoaders['/expenses'])
 const CatalogPage = lazy(pageLoaders['/catalog'])
 const EmployeesPage = lazy(pageLoaders['/employees'])
@@ -60,9 +58,7 @@ function App() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
                   <Route index element={<PageTransition><DashboardPage /></PageTransition>} />
-                  <Route path="appointments" element={<PageTransition><AppointmentsPage /></PageTransition>} />
                   <Route path="calendar" element={<PageTransition><CalendarPage /></PageTransition>} />
-                  <Route path="payments" element={<PageTransition><PaymentsPage /></PageTransition>} />
                   <Route path="expenses" element={<PageTransition><ExpensesPage /></PageTransition>} />
                   <Route path="cash" element={<PageTransition><CashRegisterPage /></PageTransition>} />
                   <Route path="clients" element={<PageTransition><ClientsPage /></PageTransition>} />

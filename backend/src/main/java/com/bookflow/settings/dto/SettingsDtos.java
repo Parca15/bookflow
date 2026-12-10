@@ -24,7 +24,9 @@ public final class SettingsDtos {
         String address,
         String businessHours,
         String description,
-        String logoDataUrl
+        String logoDataUrl,
+        String depositInstructions,
+        int depositCancelHours
     ) {
     }
 
@@ -42,7 +44,12 @@ public final class SettingsDtos {
         @Size(max = MAX_LOGO_LENGTH, message = "El logo es muy pesado (máximo 300 KB)")
         @Pattern(regexp = "^(data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+)?$",
             message = "El logo debe ser una imagen PNG, JPG o WEBP")
-        String logoDataUrl
+        String logoDataUrl,
+        @Size(max = 500, message = "Los datos de pago del abono pueden tener máximo 500 caracteres")
+        String depositInstructions,
+        @Min(value = 0, message = "Las horas para pagar el abono no pueden ser negativas")
+        @Max(value = 72, message = "Las horas para pagar el abono pueden ser máximo 72")
+        Integer depositCancelHours
     ) {
     }
 
@@ -56,6 +63,7 @@ public final class SettingsDtos {
         boolean notifyCreated,
         boolean notifyRescheduled,
         boolean notifyCancelled,
+        boolean notifyEmployee,
         boolean remindClient,
         boolean remindEmployee,
         int reminderHoursBefore,
@@ -68,6 +76,7 @@ public final class SettingsDtos {
         boolean notifyCreated,
         boolean notifyRescheduled,
         boolean notifyCancelled,
+        boolean notifyEmployee,
         boolean remindClient,
         boolean remindEmployee,
         @Min(value = 1, message = "Mínimo 1 hora") @Max(value = 72, message = "Máximo 72 horas")

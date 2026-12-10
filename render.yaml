@@ -1,6 +1,9 @@
 services:
   - type: web
-    name: bookflow-api
+    name: bookflow-api-ohio
+    # Misma región que la base de datos en Neon (us-east-2, Ohio): cada consulta
+    # viaja ~1 ms en vez de ~70 ms desde Oregón.
+    region: ohio
     runtime: docker
     dockerfilePath: backend/Dockerfile
     dockerContext: .

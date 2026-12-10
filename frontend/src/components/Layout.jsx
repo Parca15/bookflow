@@ -1,10 +1,11 @@
 import { useState, useEffect, Suspense } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
-import { cashService } from '../services/cashService'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
+import { ROLE_LABELS } from '../utils/format'
 import { es } from 'date-fns/locale'
 import LoadingSpinner from './LoadingSpinner'
 import { prefetchPage } from '../pageLoaders'
@@ -29,13 +30,6 @@ import {
   ChevronDown,
 } from 'lucide-react'
 
-const ROLE_LABELS = {
-  SUPER_ADMIN: 'Super Admin',
-  ADMIN: 'Administrador',
-  MANAGER: 'Gerente',
-  RECEPTIONIST: 'Recepcionista',
-  EMPLOYEE: 'Empleado',
-}
 
 // "Día a día" siempre a la vista; "Administración" se pliega para que el menú no
 // abrume (se abre sola si estás en una de esas páginas y recuerda si la dejaste abierta).
@@ -60,6 +54,7 @@ const ADMIN_OPEN_KEY = 'bookflow-menu-admin-open'
 
 export default function Layout() {
   const { user, logout, hasPermission } = useAuth()
+  const cachedApi = useCachedServices()
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -69,7 +64,9 @@ export default function Layout() {
 
   useEffect(() => {
     if (!user?.companyId) return
-    cashService.getOpen(user.companyId)
+    // Se revisa al cambiar de pantalla, pero desde la caché: la pantalla que se abre
+    // suele pedir lo mismo y así sale una sola petición.
+    cachedApi.cashOpen(user.companyId)
       .then((r) => setCashOpen(r.data ?? null))
       .catch(() => setCashOpen(undefined))
   }, [user?.companyId, location.pathname])

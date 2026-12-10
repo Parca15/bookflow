@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { clientService } from '../services/clientService'
 import { BentoCard } from '../components/BentoCard'
 import Pagination from '../components/Pagination'
 import ConfirmDialog from '../components/ConfirmDialog'
-import { Users, Plus, Edit2, Trash2, RotateCcw, Search, X } from 'lucide-react'
+import { Users, Plus, Edit2, Trash2, RotateCcw, Ban, Search, X } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { matchesSearch } from '../utils/format'
 
@@ -15,6 +16,7 @@ const EMPTY_FORM = {
 
 export default function ClientsPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const [clients, setClients] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -80,9 +82,11 @@ export default function ClientsPage() {
     try {
       if (editingClient) {
         await clientService.update(user.companyId, editingClient.id, payload)
+        cachedApi.invalidate('clients', user.companyId)
         toast.success('Cliente actualizado')
       } else {
         await clientService.create(user.companyId, payload)
+        cachedApi.invalidate('clients', user.companyId)
         toast.success('Cliente creado')
       }
       setShowForm(false)
@@ -104,6 +108,7 @@ export default function ClientsPage() {
       onConfirm: async () => {
         try {
           await clientService.delete(user.companyId, client.id)
+          cachedApi.invalidate('clients', user.companyId)
           toast.success('Cliente desactivado')
           loadClients()
         } catch (e) {
@@ -123,6 +128,7 @@ export default function ClientsPage() {
       onConfirm: async () => {
         try {
           await clientService.deletePermanent(user.companyId, client.id)
+          cachedApi.invalidate('clients', user.companyId)
           toast.success('Cliente eliminado permanentemente')
           loadClients()
         } catch (e) {
@@ -135,6 +141,7 @@ export default function ClientsPage() {
   const handleActivate = async (client) => {
     try {
       await clientService.activate(user.companyId, client.id)
+      cachedApi.invalidate('clients', user.companyId)
       toast.success('Cliente reactivado')
       loadClients()
     } catch (e) {
@@ -221,7 +228,7 @@ export default function ClientsPage() {
                     className="px-3 py-1.5 bg-amber-500/20 text-amber-600 rounded-lg text-base font-medium hover:bg-amber-500/40"
                     title="Desactivar"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <Ban className="w-3 h-3" />
                   </button>
                   {(user.role === 'SUPER_ADMIN' || user.role === 'ADMIN') && (
                     <button

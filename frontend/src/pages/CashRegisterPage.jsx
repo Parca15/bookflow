@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { cashService } from '../services/cashService'
@@ -11,12 +13,13 @@ import CloseCashModal from './CloseCashModal'
 import HistoryTable from './HistoryTable'
 import CashDetailModal from './CashDetailModal'
 import { Lock, Unlock } from 'lucide-react'
-import { fmt } from './cashRegisterHelpers'
+import { fmt, expectedCash } from './cashRegisterHelpers'
 import { parseFormattedNumber } from '../utils/format'
 import toast from 'react-hot-toast'
 
 export default function CashRegisterPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const queryClient = useQueryClient()
   const [cashRegister, setCashRegister] = useState(null)
   const [history, setHistory] = useState([])
@@ -27,6 +30,14 @@ export default function CashRegisterPage() {
   const [selectedRegister, setSelectedRegister] = useState(null)
 
   useEffect(() => { loadData() }, [])
+
+  // "Caja cerrada · Toca para abrirla" en el Dashboard llega con ?abrir=1
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    if (loading || !searchParams.get('abrir')) return
+    if (!cashRegister) setShowOpen(true)
+    setSearchParams({}, { replace: true })
+  }, [loading])
 
   const loadData = async () => {
     try {
@@ -62,6 +73,7 @@ export default function CashRegisterPage() {
     if (!numeric) return
     try {
       await cashService.close(user.companyId, cashRegister.id, { closingAmount: parseFloat(numeric) })
+      cachedApi.invalidate('cashOpen', user.companyId)
       toast.success('Caja cerrada'); setShowClose(false); setClosingAmount(''); loadData()
       queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
       queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
@@ -140,6 +152,7 @@ export default function CashRegisterPage() {
           } catch {}
           try {
             await cashService.open(user.companyId, { openingAmount: parseFloat(val) })
+            cachedApi.invalidate('cashOpen', user.companyId)
             toast.success('Caja abierta'); setShowOpen(false); loadData()
             queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
             queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
@@ -159,7 +172,7 @@ export default function CashRegisterPage() {
         onConfirm={handleClose}
         closingAmount={closingAmount}
         setClosingAmount={setClosingAmount}
-        expectedCash={cashRegister?.expectedCashAmount}
+        expectedCash={expectedCash(cashRegister)}
       />
 
       <CashDetailModal register={selectedRegister} onClose={() => setSelectedRegister(null)} />

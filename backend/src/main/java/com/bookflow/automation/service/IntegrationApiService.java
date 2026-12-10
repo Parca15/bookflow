@@ -1,5 +1,8 @@
 package com.bookflow.automation.service;
 
+import com.bookflow.appointment.service.support.AppointmentResponseBuilder;
+import com.bookflow.settings.entity.CompanyProfile;
+import com.bookflow.settings.repository.CompanyProfileRepository;
 import com.bookflow.appointment.dto.request.AppointmentServiceRequest;
 import com.bookflow.appointment.dto.response.AppointmentResponse;
 import com.bookflow.appointment.entity.Appointment;
@@ -11,6 +14,7 @@ import com.bookflow.appointment.service.AppointmentService;
 import com.bookflow.automation.config.AutomationProperties;
 import com.bookflow.automation.dto.IntegrationDtos.*;
 import com.bookflow.automation.repository.AutomationAppointmentRepository;
+import com.bookflow.automation.whatsapp.SelfServiceCancellations;
 import com.bookflow.catalog.entity.Catalog;
 import com.bookflow.catalog.entity.CatalogStatus;
 import com.bookflow.catalog.repository.CatalogRepository;
@@ -62,6 +66,8 @@ public class IntegrationApiService {
     private final ClientRepository clientRepository;
     private final AppointmentService appointmentService;
     private final AutomationProperties properties;
+    private final SelfServiceCancellations selfServiceCancellations;
+    private final CompanyProfileRepository profileRepository;
 
     @Transactional(readOnly = true)
     public ContextResponse context(Long companyId) {
@@ -86,7 +92,10 @@ public class IntegrationApiService {
                 .stream()
                 .sorted(Comparator.comparing(Employee::getName))
                 .map(e -> new EmployeeItem(e.getId(), e.getName(), e.getPosition()))
-                .toList()
+                .toList(),
+            profileRepository.findById(companyId)
+                .map(CompanyProfile::getDepositInstructions)
+                .orElse(null)
         );
     }
 
@@ -150,11 +159,14 @@ public class IntegrationApiService {
         }).toList());
 
         // Reutiliza todas las validaciones del flujo normal (horario, solapes, empresa).
-        AppointmentResponse created = appointmentService.create(companyId, create);
+        // El cliente agenda solo: si el servicio exige abono, la cita queda con el abono
+        // pendiente y el negocio lo registra en caja cuando lo reciba.
+        AppointmentResponse created = appointmentService.createWithPendingDeposit(companyId, create);
 
         Appointment appointment = appointmentRepository.findByIdAndCompanyId(created.getId(), companyId)
             .orElseThrow();
         appointment.setSource(AppointmentSource.WHATSAPP);
+        appointment.setDepositDueAt(depositDueAt(companyId, appointment));
 
         return toBookedAppointment(appointment);
     }
@@ -173,6 +185,38 @@ public class IntegrationApiService {
             .toList();
     }
 
+    /** Profesional activo de la empresa con ese número de WhatsApp, si lo hay. */
+    @Transactional(readOnly = true)
+    public Optional<EmployeeItem> findEmployeeByPhone(Long companyId, String phone) {
+        String country = properties.getDefaultCountryCode();
+        if (PhoneNumbers.toWhatsapp(phone, country) == null) {
+            return Optional.empty();
+        }
+        return employeeRepository.findAllByCompanyIdAndStatus(companyId, EmployeeStatus.ACTIVE)
+            .stream()
+            .filter(e -> PhoneNumbers.sameNumber(e.getPhone(), phone, country))
+            .min(Comparator.comparing(Employee::getId))
+            .map(e -> new EmployeeItem(e.getId(), e.getName(), e.getPosition()));
+    }
+
+    /** Citas programadas de un profesional entre dos fechas (incluidas), en orden. */
+    @Transactional(readOnly = true)
+    public List<AgendaItem> employeeAgenda(Long companyId, Long employeeId, LocalDate from, LocalDate to) {
+        return automationAppointmentRepository
+            .findAgendaByEmployee(companyId, employeeId, AppointmentStatus.SCHEDULED, from, to)
+            .stream()
+            .map(a -> new AgendaItem(
+                a.getId(),
+                a.getAppointmentDate(),
+                a.getStartTime(),
+                a.getEndTime(),
+                (a.getClient().getFirstName() + " " + a.getClient().getLastName()).trim(),
+                a.getClient().getPhone(),
+                a.getServices().stream().map(i -> i.getCatalog().getName()).toList()
+            ))
+            .toList();
+    }
+
     public void cancelAppointment(Long companyId, Long appointmentId, String phone) {
         Appointment appointment = appointmentRepository.findByIdAndCompanyId(appointmentId, companyId)
             .orElseThrow(() -> new ResourceNotFoundException("No se encontró la cita."));
@@ -187,6 +231,7 @@ public class IntegrationApiService {
             throw new IllegalArgumentException("Solo se pueden cancelar citas programadas.");
         }
 
+        selfServiceCancellations.mark(appointmentId);
         appointmentService.cancel(companyId, appointmentId);
     }
 
@@ -348,11 +393,38 @@ public class IntegrationApiService {
             appointment.getStatus().name(),
             appointment.getEmployee().getName(),
             appointment.getServices().stream().map(i -> i.getCatalog().getName()).toList(),
-            total
+            total,
+            AppointmentResponseBuilder.calculateRequiredDeposit(appointment),
+            appointment.getDepositDueAt()
         );
     }
 
+    /**
+     * Plazo para pagar el abono: ahora más las horas que configuró el negocio, sin pasar
+     * de la hora de la cita. Null si no exige abono o si el negocio no cancela por abono.
+     */
+    private LocalDateTime depositDueAt(Long companyId, Appointment appointment) {
+        if (AppointmentResponseBuilder.calculateRequiredDeposit(appointment).signum() <= 0) {
+            return null;
+        }
+        int hours = profileRepository.findById(companyId)
+            .map(CompanyProfile::getDepositCancelHours)
+            .orElse(CompanyProfile.DEFAULT_DEPOSIT_CANCEL_HOURS);
+        if (hours <= 0) {
+            return null;
+        }
+        LocalDateTime due = LocalDateTime.now(properties.zoneId()).plusHours(hours).withSecond(0).withNano(0);
+        LocalDateTime start = LocalDateTime.of(appointment.getAppointmentDate(), appointment.getStartTime());
+        return due.isAfter(start) ? start : due;
+    }
+
     private static ServiceItem toServiceItem(Catalog catalog) {
-        return new ServiceItem(catalog.getId(), catalog.getName(), catalog.getPrice(), catalog.getDurationMinutes());
+        return new ServiceItem(
+            catalog.getId(),
+            catalog.getName(),
+            catalog.getPrice(),
+            catalog.getDurationMinutes(),
+            catalog.isDepositRequired() ? catalog.getDepositAmount() : null
+        );
     }
 }

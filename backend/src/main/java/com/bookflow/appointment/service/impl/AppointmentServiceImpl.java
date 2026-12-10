@@ -1,5 +1,6 @@
 package com.bookflow.appointment.service.impl;
 
+import com.bookflow.appointment.dto.request.AppointmentDepositRequest;
 import com.bookflow.appointment.dto.request.ApplyCouponRequest;
 import com.bookflow.appointment.dto.request.AppointmentServiceRequest;
 import com.bookflow.appointment.dto.request.CreateAppointmentRequest;
@@ -17,6 +18,8 @@ import com.bookflow.appointment.service.support.AppointmentValidator;
 import com.bookflow.client.entity.Client;
 import com.bookflow.company.entity.Company;
 import com.bookflow.employee.entity.Employee;
+import com.bookflow.payment.dto.request.CreatePaymentRequest;
+import com.bookflow.payment.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -45,11 +48,28 @@ public class AppointmentServiceImpl implements AppointmentService {
     private final AppointmentItemFactory itemFactory;
     private final AppointmentCouponHandler couponHandler;
     private final AppointmentResponseBuilder responseBuilder;
+    private final PaymentService paymentService;
 
     @Override
     public AppointmentResponse create(
         Long companyId,
         CreateAppointmentRequest request
+    ) {
+        return create(companyId, request, true);
+    }
+
+    @Override
+    public AppointmentResponse createWithPendingDeposit(
+        Long companyId,
+        CreateAppointmentRequest request
+    ) {
+        return create(companyId, request, false);
+    }
+
+    private AppointmentResponse create(
+        Long companyId,
+        CreateAppointmentRequest request,
+        boolean requireDeposit
     ) {
         Company company = lookup.findCompany(companyId);
 
@@ -71,7 +91,31 @@ public class AppointmentServiceImpl implements AppointmentService {
             itemFactory.createItems(appointment, companyId, request.getServices())
         );
 
-        return responseBuilder.build(appointmentRepository.save(appointment));
+        AppointmentDepositRequest deposit = request.getDeposit();
+        validator.validateDeposit(
+            AppointmentResponseBuilder.calculateRequiredDeposit(appointment),
+            deposit,
+            requireDeposit
+        );
+        if (deposit != null) {
+            validator.validateOpenCashRegister(companyId);
+        }
+
+        Appointment saved = appointmentRepository.save(appointment);
+
+        if (deposit != null) {
+            CreatePaymentRequest payment = new CreatePaymentRequest();
+            payment.setAmount(deposit.getAmount());
+            payment.setPaymentMethod(deposit.getPaymentMethod());
+            payment.setNotes(
+                deposit.getNotes() == null || deposit.getNotes().isBlank()
+                    ? "Abono al agendar"
+                    : deposit.getNotes().trim()
+            );
+            paymentService.create(companyId, saved.getId(), payment);
+        }
+
+        return responseBuilder.build(saved);
     }
 
     @Override

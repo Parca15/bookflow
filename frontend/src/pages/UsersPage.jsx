@@ -3,9 +3,11 @@ import { useAuth } from '../context/AuthContext'
 import { authService } from '../services/authService'
 import { companyService } from '../services/companyService'
 import { roleService } from '../services/roleService'
-import { Users, X, Plus, Trash2, RotateCcw } from 'lucide-react'
+import { Users, X, Plus, Trash2, RotateCcw, Ban } from 'lucide-react'
 import toast from 'react-hot-toast'
 import useConfirm from '../hooks/useConfirm'
+import { ROLE_LABELS } from '../utils/format'
+
 
 export default function UsersPage() {
   const { user } = useAuth()
@@ -187,7 +189,7 @@ export default function UsersPage() {
                     ? 'bg-brand-600/30 text-brand-600 font-semibold'
                     : 'bg-brand-500/20 text-brand-600'
                 }`}>
-                  {u.role}
+                  {ROLE_LABELS[u.role] || u.role}
                 </span>
                 <span className={`px-2 py-0.5 rounded text-base ${
                   u.status === 'ACTIVE'
@@ -209,7 +211,7 @@ export default function UsersPage() {
                         className="flex-1 px-3 py-1.5 bg-amber-500/20 text-amber-600 rounded-lg text-base font-medium hover:bg-amber-500/40 flex items-center justify-center gap-1"
                         title="Desactivar"
                       >
-                        <RotateCcw className="w-3 h-3" />Desactivar
+                        <Ban className="w-3 h-3" />Desactivar
                       </button>
                     ) : (
                       <button

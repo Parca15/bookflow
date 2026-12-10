@@ -4,6 +4,7 @@ import com.bookflow.cash.dto.request.CloseCashRegisterRequest;
 import com.bookflow.cash.dto.request.OpenCashRegisterRequest;
 import com.bookflow.cash.dto.response.CashRegisterResponse;
 import com.bookflow.cash.service.CashRegisterService;
+import com.bookflow.common.exception.ResourceNotFoundException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -45,9 +46,15 @@ public class CashRegisterController {
         @PathVariable Long companyId
     ) {
 
-        return ResponseEntity.ok(
-            cashRegisterService.findOpen(companyId)
-        );
+        // Sin caja abierta es un estado normal, no un error: 204 sin cuerpo
+        // (antes era 404 y ensuciaba la consola del navegador en cada pantalla).
+        try {
+            return ResponseEntity.ok(
+                cashRegisterService.findOpen(companyId)
+            );
+        } catch (ResourceNotFoundException e) {
+            return ResponseEntity.noContent().build();
+        }
     }
 
     @GetMapping

@@ -1,8 +1,11 @@
 package com.bookflow.appointment.service.support;
 
+import com.bookflow.appointment.dto.request.AppointmentDepositRequest;
 import com.bookflow.appointment.entity.Appointment;
 import com.bookflow.appointment.entity.AppointmentStatus;
 import com.bookflow.appointment.repository.AppointmentRepository;
+import com.bookflow.cash.entity.CashRegisterStatus;
+import com.bookflow.cash.repository.CashRegisterRepository;
 import com.bookflow.catalog.entity.Catalog;
 import com.bookflow.client.entity.Client;
 import com.bookflow.client.entity.ClientStatus;
@@ -12,9 +15,11 @@ import com.bookflow.schedule.entity.Schedule;
 import com.bookflow.schedule.entity.ScheduleDay;
 import com.bookflow.schedule.entity.ScheduleStatus;
 import com.bookflow.schedule.repository.ScheduleRepository;
+import com.bookflow.common.util.Money;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -30,6 +35,43 @@ public class AppointmentValidator {
 
     private final AppointmentRepository appointmentRepository;
     private final ScheduleRepository scheduleRepository;
+    private final CashRegisterRepository cashRegisterRepository;
+
+    /**
+     * Si los servicios exigen abono y el canal lo pide, el abono debe venir y cubrir
+     * al menos lo exigido. Un abono voluntario nunca puede ser negativo (lo valida el DTO).
+     */
+    public void validateDeposit(
+        BigDecimal requiredDeposit,
+        AppointmentDepositRequest deposit,
+        boolean requireDeposit
+    ) {
+        if (!requireDeposit || requiredDeposit == null || requiredDeposit.signum() <= 0) {
+            return;
+        }
+        if (deposit == null || deposit.getAmount() == null) {
+            throw new IllegalArgumentException(
+                "Esta cita exige un abono de " + Money.format(requiredDeposit)
+                    + " para agendarla. Registra el abono."
+            );
+        }
+        if (deposit.getAmount().compareTo(requiredDeposit) < 0) {
+            throw new IllegalArgumentException(
+                "El abono mínimo para esta cita es " + Money.format(requiredDeposit) + "."
+            );
+        }
+    }
+
+    /** El abono se registra como un pago, y los pagos van a la caja abierta. */
+    public void validateOpenCashRegister(Long companyId) {
+        if (cashRegisterRepository
+            .findByCompanyIdAndStatus(companyId, CashRegisterStatus.OPEN)
+            .isEmpty()) {
+            throw new IllegalArgumentException(
+                "Abre la caja para poder registrar el abono de la cita."
+            );
+        }
+    }
 
     public void validateClientCompany(Client client, Long companyId) {
         if (!client.getCompany().getId().equals(companyId)) {

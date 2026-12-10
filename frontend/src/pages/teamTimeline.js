@@ -51,3 +51,11 @@ export function upcomingCount(appointments, now = new Date()) {
   const mins = now.getHours() * 60 + now.getMinutes()
   return appointments.filter((a) => a.status === 'SCHEDULED' && (toMinutes(a.startTime) ?? 0) >= mins).length
 }
+
+// Citas de días anteriores que siguen "Programadas": nadie las completó ni canceló.
+// Devuelve la lista ordenada de la más antigua a la más reciente.
+export function overdueAppointments(appointments, today) {
+  return (appointments || [])
+    .filter((a) => a.status === 'SCHEDULED' && a.appointmentDate && a.appointmentDate < today)
+    .sort((a, b) => `${a.appointmentDate}${a.startTime || ''}`.localeCompare(`${b.appointmentDate}${b.startTime || ''}`))
+}

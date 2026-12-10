@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useCachedServices } from '../services/useCachedServices'
 import toast from 'react-hot-toast'
 import {
   Settings,
@@ -69,6 +70,7 @@ function StatusBadge({ status }) {
 
 export default function SettingsPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const [confirm, confirmDialog] = useConfirm()
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN'
 
@@ -134,6 +136,8 @@ export default function SettingsPage() {
     setSavingBusiness(true)
     try {
       const { data } = await settingsService.updateBusiness(business)
+      // Calendario y facturas usan los datos de la empresa guardados en caché
+      if (user?.companyId) cachedApi.invalidate('company', user.companyId)
       setBusiness(toBusinessForm(data))
       toast.success('Datos del negocio guardados')
     } catch (err) {
@@ -338,6 +342,16 @@ export default function SettingsPage() {
               <label className="label" htmlFor="description">Descripción</label>
               <textarea id="description" rows={2} className="input-field" value={business.description} onChange={setField('description')} maxLength={500} disabled={!isAdmin} />
             </div>
+            <div>
+              <label className="label" htmlFor="depositInstructions">Datos de pago del abono</label>
+              <textarea id="depositInstructions" rows={2} className="input-field" value={business.depositInstructions} onChange={setField('depositInstructions')} maxLength={500} placeholder="Nequi 300 123 4567 a nombre de ..." disabled={!isAdmin} />
+              <p className="text-sm text-apple-secondary mt-1">El bot de WhatsApp se los envía al cliente cuando agenda un servicio que exige abono.</p>
+            </div>
+            <div>
+              <label className="label" htmlFor="depositCancelHours">Horas para pagar el abono</label>
+              <input id="depositCancelHours" type="number" min={0} max={72} step={1} className="input-field sm:max-w-[10rem]" value={business.depositCancelHours} onChange={setField('depositCancelHours')} disabled={!isAdmin} />
+              <p className="text-sm text-apple-secondary mt-1">Si una cita agendada por WhatsApp no tiene el abono registrado en este tiempo, se cancela sola y se libera el horario. Pon 0 para no cancelarlas nunca.</p>
+            </div>
 
             {isAdmin && (
               <div className="flex justify-end">
@@ -435,6 +449,7 @@ export default function SettingsPage() {
                 <Toggle label="Confirmar citas nuevas al cliente" checked={prefs.notifyCreated} onChange={setPref('notifyCreated')} disabled={!prefs.enabled} />
                 <Toggle label="Avisar cambios de horario" checked={prefs.notifyRescheduled} onChange={setPref('notifyRescheduled')} disabled={!prefs.enabled} />
                 <Toggle label="Avisar cancelaciones" checked={prefs.notifyCancelled} onChange={setPref('notifyCancelled')} disabled={!prefs.enabled} />
+                <Toggle label="Avisar al profesional de sus citas" hint="Le llega al empleado cuando le agendan, le cambian o le cancelan una cita (debe tener teléfono)." checked={prefs.notifyEmployee} onChange={setPref('notifyEmployee')} disabled={!prefs.enabled} />
                 <Toggle label="Recordatorio al cliente" checked={prefs.remindClient} onChange={setPref('remindClient')} disabled={!prefs.enabled} />
                 <Toggle label="Recordatorio al profesional" hint="Le llega al empleado asignado a la cita (debe tener teléfono)." checked={prefs.remindEmployee} onChange={setPref('remindEmployee')} disabled={!prefs.enabled} />
                 <div className={`flex items-center justify-between gap-4 py-3 ${prefs.enabled ? '' : 'opacity-50'}`}>
@@ -451,7 +466,7 @@ export default function SettingsPage() {
                     ))}
                   </select>
                 </div>
-                <Toggle label="Bot de reservas" hint="Responde con menús para agendar, ver y cancelar citas por WhatsApp." checked={prefs.botEnabled} onChange={setPref('botEnabled')} />
+                <Toggle label="Bot de reservas" hint="Responde con menús para agendar, ver y cancelar citas por WhatsApp. Si escribe un empleado (con su teléfono registrado), le muestra sus citas de hoy, mañana y la semana." checked={prefs.botEnabled} onChange={setPref('botEnabled')} />
               </div>
               <div className="flex justify-end mt-4">
                 <button type="button" className="btn-primary" onClick={savePrefs} disabled={savingPrefs}>

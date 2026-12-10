@@ -1,12 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { appointmentService } from '../services/appointmentService'
-import { clientService } from '../services/clientService'
-import { employeeService } from '../services/employeeService'
-import { catalogService } from '../services/catalogService'
 import { paymentService } from '../services/paymentService'
-import { companyService } from '../services/companyService'
 import { cashService } from '../services/cashService'
 import InvoicePDF from '../components/InvoicePDF'
 import LoadingSpinner from '../components/LoadingSpinner'
@@ -32,6 +30,7 @@ import { es } from 'date-fns/locale'
 
 export default function CalendarPage() {
   const { user } = useAuth()
+  const cachedApi = useCachedServices()
   const queryClient = useQueryClient()
 
   const [currentDate, setCurrentDate] = useState(new Date())
@@ -66,6 +65,8 @@ export default function CalendarPage() {
   const [savingPayment, setSavingPayment] = useState(false)
 
   const [paidAppointments, setPaidAppointments] = useState(new Set())
+  const [referenceLoaded, setReferenceLoaded] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const monthStart = startOfMonth(currentDate)
   const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 })
@@ -118,11 +119,11 @@ export default function CalendarPage() {
   const loadReferenceData = async () => {
     try {
       const [clientRes, empRes, catRes, compRes, cashRes] = await Promise.allSettled([
-        clientService.getAll(user.companyId),
-        employeeService.getAll(user.companyId),
-        catalogService.getAll(user.companyId),
-        companyService.getById(user.companyId),
-        cashService.getOpen(user.companyId),
+        cachedApi.clients(user.companyId),
+        cachedApi.employees(user.companyId),
+        cachedApi.catalog(user.companyId),
+        cachedApi.company(user.companyId),
+        cachedApi.cashOpen(user.companyId),
       ])
       if (clientRes.status === 'fulfilled') {
         const list = clientRes.value.data || []
@@ -143,8 +144,28 @@ export default function CalendarPage() {
       if (cashRes.status === 'fulfilled') setCashOpen(cashRes.value.data)
     } catch (e) {
       toast.error('Error al cargar datos')
+    } finally {
+      setReferenceLoaded(true)
     }
   }
+
+  // Enlaces desde el Dashboard: ?fecha=YYYY-MM-DD abre ese día y ?nueva=1 abre el
+  // formulario de cita. Se aplican una vez, cuando ya hay clientes y servicios.
+  useEffect(() => {
+    if (!referenceLoaded) return
+    const fecha = searchParams.get('fecha')
+    const nueva = searchParams.get('nueva')
+    if (!fecha && !nueva) return
+    let day = new Date()
+    if (fecha && /^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      const [y, m, d] = fecha.split('-').map(Number)
+      day = new Date(y, m - 1, d)
+      setSelectedDate(day)
+      setCurrentDate(day)
+    }
+    if (nueva) openCreateForm(day)
+    setSearchParams({}, { replace: true })
+  }, [referenceLoaded])
 
   const calendarDays = eachDayOfInterval({ start: gridStart, end: gridEnd })
 
@@ -184,15 +205,15 @@ export default function CalendarPage() {
     setCreateForm((f) => ({ ...f, serviceIds: toggleId(f.serviceIds, id) }))
   }
 
-  const { selectedServices, totalPrice, totalMinutes } = summarizeServices(catalog, createForm.serviceIds)
+  const { selectedServices, totalPrice, totalMinutes, requiredDeposit } = summarizeServices(catalog, createForm.serviceIds)
 
   const handleCreate = async (e) => {
     e.preventDefault()
-    const error = validateAppointmentForm(createForm)
+    const error = validateAppointmentForm(createForm, requiredDeposit)
     if (error) return toast.error(error)
     setSavingCreate(true)
     try {
-      await appointmentService.create(user.companyId, buildAppointmentPayload(createForm))
+      await appointmentService.create(user.companyId, buildAppointmentPayload(createForm, requiredDeposit))
       toast.success('Cita creada')
       setShowCreateForm(false)
       loadAppointments()
@@ -321,7 +342,7 @@ export default function CalendarPage() {
         <DayPanel selectedDate={selectedDate} selectedDayApts={selectedDayApts} clientMap={clientMap} onOpenCreateForm={openCreateForm} onStatusChange={handleStatusChange} onOpenPaymentModal={openPaymentModal} onOpenInvoiceModal={openInvoiceModal} onOpenCouponModal={openCouponModal} cashOpen={cashOpen} paidAppointments={paidAppointments} appointmentService={appointmentService} />
       </div>
 
-      <CreateAppointmentModal isOpen={showCreateForm} onClose={() => setShowCreateForm(false)} createForm={createForm} setCreateForm={setCreateForm} clients={clients} employees={employees} catalog={catalog} selectedServices={selectedServices} totalPrice={totalPrice} totalMinutes={totalMinutes} onSave={handleCreate} saving={savingCreate} onToggleService={toggleService} />
+      <CreateAppointmentModal isOpen={showCreateForm} onClose={() => setShowCreateForm(false)} createForm={createForm} setCreateForm={setCreateForm} clients={clients} employees={employees} catalog={catalog} selectedServices={selectedServices} totalPrice={totalPrice} totalMinutes={totalMinutes} requiredDeposit={requiredDeposit} onSave={handleCreate} saving={savingCreate} onToggleService={toggleService} />
 
       <PaymentModal isOpen={showPaymentModal} onClose={() => setShowPaymentModal(false)} appointment={selectedAppointment} clientMap={clientMap} payments={payments} totalPaid={totalPaid} balance={balance} paymentForm={paymentForm} setPaymentForm={setPaymentForm} onPayment={handlePayment} saving={savingPayment} cashOpen={cashOpen} isPayFull={isPayFull} onOpenInvoice={openInvoiceModal} />
 

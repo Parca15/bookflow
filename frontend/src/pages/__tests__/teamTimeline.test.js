@@ -39,3 +39,18 @@ describe('teamTimeline helpers', () => {
     ], now)).toBe(1)
   })
 })
+
+import { overdueAppointments } from '../teamTimeline'
+
+describe('overdueAppointments', () => {
+  it('solo citas programadas de días anteriores, de la más antigua a la más nueva', () => {
+    const list = [
+      { id: 1, status: 'SCHEDULED', appointmentDate: '2026-12-09', startTime: '10:00' },
+      { id: 2, status: 'SCHEDULED', appointmentDate: '2026-09-07', startTime: '09:00' },
+      { id: 3, status: 'COMPLETED', appointmentDate: '2026-12-01', startTime: '09:00' },
+      { id: 4, status: 'SCHEDULED', appointmentDate: '2026-12-10', startTime: '08:00' },
+    ]
+    expect(overdueAppointments(list, '2026-12-10').map((a) => a.id)).toEqual([2, 1])
+    expect(overdueAppointments(null, '2026-12-10')).toEqual([])
+  })
+})

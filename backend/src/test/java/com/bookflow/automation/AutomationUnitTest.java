@@ -54,6 +54,17 @@ class AutomationUnitTest {
         completed.setStatus(AppointmentStatus.COMPLETED);
         assertThat(AppointmentEntityListenerTestAccess.detect(completed)).isEqualTo(AppointmentEventType.COMPLETED);
 
+        // Pasar la cita a otro profesional también es un cambio que se avisa.
+        Appointment reassigned = appointment(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0));
+        Employee other = new Employee();
+        other.setId(2L);
+        reassigned.setEmployee(other);
+        assertThat(AppointmentEntityListenerTestAccess.detect(reassigned)).isEqualTo(AppointmentEventType.RESCHEDULED);
+
+        Appointment voided = appointment(AppointmentStatus.COMPLETED, LocalTime.of(9, 0));
+        voided.setStatus(AppointmentStatus.CANCELLED);
+        assertThat(AppointmentEntityListenerTestAccess.detect(voided)).isNull();
+
         // Marcar el recordatorio o aplicar un cupón no es un cambio notificable.
         Appointment reminder = appointment(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0));
         reminder.setReminderSentAt(java.time.LocalDateTime.now());
@@ -101,6 +112,10 @@ class AutomationUnitTest {
         a.setLoadedStatus(status);
         a.setLoadedDate(a.getAppointmentDate());
         a.setLoadedStartTime(start);
+        Employee employee = new Employee();
+        employee.setId(1L);
+        a.setEmployee(employee);
+        a.setLoadedEmployeeId(1L);
         return a;
     }
 }

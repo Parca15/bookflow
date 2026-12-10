@@ -1,5 +1,12 @@
 package com.bookflow.appointment.service;
 
+import com.bookflow.appointment.dto.request.AppointmentDepositRequest;
+import com.bookflow.cash.entity.CashRegister;
+import com.bookflow.cash.entity.CashRegisterStatus;
+import com.bookflow.payment.dto.request.CreatePaymentRequest;
+import com.bookflow.payment.entity.PaymentMethod;
+import com.bookflow.cash.repository.CashRegisterRepository;
+import com.bookflow.payment.service.PaymentService;
 import com.bookflow.appointment.dto.request.ApplyCouponRequest;
 import com.bookflow.appointment.dto.request.AppointmentServiceRequest;
 import com.bookflow.appointment.dto.request.CreateAppointmentRequest;
@@ -75,6 +82,8 @@ class AppointmentServiceImplTest {
     @Mock private ScheduleRepository scheduleRepository;
     @Mock private PromotionService promotionService;
     @Mock private PaymentRepository paymentRepository;
+    @Mock private CashRegisterRepository cashRegisterRepository;
+    @Mock private PaymentService paymentService;
 
     private AppointmentServiceImpl appointmentService;
 
@@ -90,14 +99,16 @@ class AppointmentServiceImplTest {
         AppointmentLookup lookup = new AppointmentLookup(
             appointmentRepository, companyRepository, clientRepository,
             employeeRepository, catalogRepository);
-        AppointmentValidator validator = new AppointmentValidator(appointmentRepository, scheduleRepository);
+        AppointmentValidator validator = new AppointmentValidator(
+            appointmentRepository, scheduleRepository, cashRegisterRepository);
         appointmentService = new AppointmentServiceImpl(
             appointmentRepository,
             lookup,
             validator,
             new AppointmentItemFactory(lookup, validator),
             new AppointmentCouponHandler(promotionService),
-            new AppointmentResponseBuilder(appointmentMapper, paymentRepository));
+            new AppointmentResponseBuilder(appointmentMapper, paymentRepository),
+            paymentService);
 
         company = new Company();
         company.setId(COMPANY_ID);
@@ -191,6 +202,99 @@ class AppointmentServiceImplTest {
         ApplyCouponRequest r = new ApplyCouponRequest();
         r.setCode(code);
         return r;
+    }
+
+    // ---------- abono obligatorio ----------
+
+    private void requireDeposit(String amount) {
+        haircut.setDepositRequired(true);
+        haircut.setDepositAmount(new BigDecimal(amount));
+    }
+
+    private AppointmentDepositRequest deposit(String amount) {
+        AppointmentDepositRequest d = new AppointmentDepositRequest();
+        d.setAmount(new BigDecimal(amount));
+        d.setPaymentMethod(PaymentMethod.TRANSFER);
+        return d;
+    }
+
+    @Test
+    void create_serviceRequiresDeposit_withoutDeposit_throws() {
+        requireDeposit("20000");
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+        assertTrue(ex.getMessage().contains("abono"));
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void create_serviceRequiresDeposit_depositTooSmall_throws() {
+        requireDeposit("20000");
+        CreateAppointmentRequest req = request(LocalTime.of(10, 0));
+        req.setDeposit(deposit("10000"));
+
+        assertThrows(IllegalArgumentException.class, () -> appointmentService.create(COMPANY_ID, req));
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void create_withDeposit_noOpenCashRegister_throws() {
+        requireDeposit("20000");
+        when(cashRegisterRepository.findByCompanyIdAndStatus(COMPANY_ID, CashRegisterStatus.OPEN))
+            .thenReturn(Optional.empty());
+        CreateAppointmentRequest req = request(LocalTime.of(10, 0));
+        req.setDeposit(deposit("20000"));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.create(COMPANY_ID, req));
+        assertTrue(ex.getMessage().contains("caja"));
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void create_withDeposit_registersPaymentAndSnapshotsDeposit() {
+        requireDeposit("20000");
+        when(cashRegisterRepository.findByCompanyIdAndStatus(COMPANY_ID, CashRegisterStatus.OPEN))
+            .thenReturn(Optional.of(new CashRegister()));
+        when(appointmentRepository.save(any(Appointment.class))).thenAnswer(inv -> {
+            Appointment a = inv.getArgument(0);
+            a.setId(77L);
+            return a;
+        });
+        CreateAppointmentRequest req = request(LocalTime.of(10, 0));
+        req.setDeposit(deposit("25000"));
+
+        AppointmentResponse response = appointmentService.create(COMPANY_ID, req);
+
+        ArgumentCaptor<CreatePaymentRequest> payment = ArgumentCaptor.forClass(CreatePaymentRequest.class);
+        verify(paymentService).create(eq(COMPANY_ID), eq(77L), payment.capture());
+        assertEquals(new BigDecimal("25000"), payment.getValue().getAmount());
+        assertEquals(PaymentMethod.TRANSFER, payment.getValue().getPaymentMethod());
+        assertEquals("Abono al agendar", payment.getValue().getNotes());
+        assertEquals(new BigDecimal("20000"), response.getDepositRequired());
+    }
+
+    @Test
+    void createWithPendingDeposit_allowsBookingWithoutDeposit() {
+        requireDeposit("20000");
+
+        AppointmentResponse response =
+            appointmentService.createWithPendingDeposit(COMPANY_ID, request(LocalTime.of(10, 0)));
+
+        verify(appointmentRepository).save(any(Appointment.class));
+        verifyNoInteractions(paymentService);
+        assertEquals(new BigDecimal("20000"), response.getDepositRequired());
+        assertTrue(response.isDepositPending());
+    }
+
+    @Test
+    void create_serviceWithoutDeposit_noDepositNeeded() {
+        AppointmentResponse response = appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0)));
+
+        verifyNoInteractions(paymentService);
+        assertEquals(0, response.getDepositRequired().signum());
+        assertFalse(response.isDepositPending());
     }
 
     // ---------- create ----------
