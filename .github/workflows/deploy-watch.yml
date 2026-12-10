@@ -10,7 +10,7 @@
 #
 # Variables (Settings > Secrets and variables > Actions > Variables):
 #   FRONTEND_URL  p. ej. https://bookflow.h6cy6knypg.workers.dev
-#   BACKEND_URL   p. ej. https://bookflow-api-ki89.onrender.com (la misma del keep-alive)
+#   BACKEND_URL   p. ej. https://bookflow-api-ohio.onrender.com (la misma del keep-alive)
 name: Deploy watch
 
 on:

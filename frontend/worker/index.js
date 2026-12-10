@@ -11,7 +11,7 @@
 //                         que el backend confíe en la IP del usuario que manda
 //                         este Worker para el límite de intentos de login.
 
-const DEFAULT_API_ORIGIN = 'https://bookflow-api-ki89.onrender.com'
+const DEFAULT_API_ORIGIN = 'https://bookflow-api-ohio.onrender.com'
 
 // Cabeceras que no se reenvían al backend: las pone Cloudflare o el propio
 // fetch, y algunas el cliente podría usarlas para hacerse pasar por el proxy.
