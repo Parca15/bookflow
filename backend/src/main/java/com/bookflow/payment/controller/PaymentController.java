@@ -1,6 +1,7 @@
 package com.bookflow.payment.controller;
 
 import com.bookflow.payment.dto.request.CreatePaymentRequest;
+import com.bookflow.payment.dto.request.VoidPaymentRequest;
 import com.bookflow.payment.dto.response.PaymentResponse;
 import com.bookflow.payment.service.PaymentService;
 import jakarta.validation.Valid;
@@ -37,6 +38,25 @@ public class PaymentController {
                     request
                 )
             );
+    }
+
+    @PostMapping("/{paymentId}/void")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    public ResponseEntity<PaymentResponse> voidPayment(
+        @PathVariable Long companyId,
+        @PathVariable Long paymentId,
+        @Valid @RequestBody VoidPaymentRequest request,
+        java.security.Principal principal
+    ) {
+
+        return ResponseEntity.ok(
+            paymentService.voidPayment(
+                companyId,
+                paymentId,
+                request.getReason(),
+                principal != null ? principal.getName() : null
+            )
+        );
     }
 
     @GetMapping("/{paymentId}")

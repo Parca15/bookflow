@@ -14,6 +14,14 @@ public interface PaymentService {
         CreatePaymentRequest request
     );
 
+    /** Anula un pago (no lo borra). Solo con la caja de ese pago abierta. */
+    PaymentResponse voidPayment(
+        Long companyId,
+        Long paymentId,
+        String reason,
+        String voidedBy
+    );
+
     PaymentResponse findById(
         Long companyId,
         Long paymentId

@@ -112,17 +112,21 @@ export default function CashDetailModal({ register, onClose }) {
           ) : (
             <div className="space-y-1.5 max-h-48 overflow-y-auto">
               {payments.map((p) => (
-                <div key={p.id} className="flex items-center justify-between bg-stone-100 rounded-lg px-3 py-2">
+                <div key={p.id} className={`flex items-center justify-between bg-stone-100 rounded-lg px-3 py-2 ${p.voided ? 'opacity-60' : ''}`}>
                   <div className="min-w-0">
                     <p className="text-sm font-medium">
                       Cita #{p.appointmentId} · {methodLabels[p.paymentMethod] || p.paymentMethod}
+                      {p.voided && <span className="ml-2 text-xs font-medium text-red-600">Anulado</span>}
                     </p>
+                    {p.voided && p.voidReason && (
+                      <p className="text-xs text-apple-secondary italic truncate">Motivo: {p.voidReason}</p>
+                    )}
                     <p className="text-xs text-apple-secondary truncate">
                       {String(p.paymentDate).replace('T', ' ').slice(0, 16)}
                       {p.notes ? ` · ${p.notes}` : ''}
                     </p>
                   </div>
-                  <span className="font-bold text-emerald-600 text-sm shrink-0 ml-2">{fmt(p.amount)}</span>
+                  <span className={`font-bold text-sm shrink-0 ml-2 ${p.voided ? 'line-through text-apple-secondary' : 'text-emerald-600'}`}>{fmt(p.amount)}</span>
                 </div>
               ))}
             </div>

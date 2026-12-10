@@ -92,7 +92,7 @@ public interface AppointmentRepository
             AND (:onlyWithBalance = false OR
                 COALESCE((SELECT SUM(i.price) FROM AppointmentItem i WHERE i.appointment = a), 0)
                     - COALESCE(a.couponDiscountAmount, 0)
-                > COALESCE((SELECT SUM(p.amount) FROM Payment p WHERE p.appointment = a), 0))
+                > COALESCE((SELECT SUM(p.amount) FROM Payment p WHERE p.appointment = a AND p.voidedAt IS NULL), 0))
             ORDER BY a.appointmentDate DESC, a.startTime DESC, a.id DESC
         """,
         countQuery = """
@@ -102,7 +102,7 @@ public interface AppointmentRepository
             AND (:onlyWithBalance = false OR
                 COALESCE((SELECT SUM(i.price) FROM AppointmentItem i WHERE i.appointment = a), 0)
                     - COALESCE(a.couponDiscountAmount, 0)
-                > COALESCE((SELECT SUM(p.amount) FROM Payment p WHERE p.appointment = a), 0))
+                > COALESCE((SELECT SUM(p.amount) FROM Payment p WHERE p.appointment = a AND p.voidedAt IS NULL), 0))
         """
     )
     Page<Appointment> findPageForPayments(
