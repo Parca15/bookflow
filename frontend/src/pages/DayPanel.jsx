@@ -3,6 +3,7 @@ import { es } from 'date-fns/locale'
 import { CalendarDays, Plus, Clock, CheckCircle, XCircle, DollarSign, CreditCard, FileText, Ticket } from 'lucide-react'
 import { fmt, statusColors, statusLabels } from './calendarHelpers'
 import { useNavigate } from 'react-router-dom'
+import DepositPendingBadge from '../components/DepositPendingBadge'
 import toast from 'react-hot-toast'
 import useConfirm from '../hooks/useConfirm'
 
@@ -88,6 +89,7 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                     <p className="text-sm font-medium mt-1">
                       {clientMap[apt.clientId] || `Cliente #${apt.clientId}`}
                     </p>
+                    <DepositPendingBadge appointment={apt} className="mt-1 mr-1" />
                     {isFullyPaid && !isCancelled && (
                       <span className="inline-flex items-center gap-1 mt-1 text-xs font-medium text-emerald-700 bg-emerald-500/10 px-1.5 py-0.5 rounded">
                         <CheckCircle className="w-3 h-3" />Pagada

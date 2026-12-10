@@ -3,6 +3,7 @@ package com.bookflow.appointment.service.support;
 import com.bookflow.appointment.dto.response.AppointmentResponse;
 import com.bookflow.appointment.entity.Appointment;
 import com.bookflow.appointment.entity.AppointmentItem;
+import com.bookflow.appointment.entity.AppointmentStatus;
 import com.bookflow.appointment.mapper.AppointmentMapper;
 import com.bookflow.payment.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
@@ -62,6 +63,14 @@ public class AppointmentResponseBuilder {
         response.setTotalPaid(totalPaid);
         response.setBalance(calculateTotalWithDiscount(appointment, subtotal).subtract(totalPaid));
 
+        BigDecimal deposit = calculateRequiredDeposit(appointment);
+        response.setDepositRequired(deposit);
+        response.setDepositPending(
+            appointment.getStatus() == AppointmentStatus.SCHEDULED
+                && deposit.signum() > 0
+                && totalPaid.compareTo(deposit) < 0
+        );
+
         return response;
     }
 
@@ -90,6 +99,15 @@ public class AppointmentResponseBuilder {
         return appointment.getServices()
             .stream()
             .map(AppointmentItem::getPrice)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Suma de los abonos que exigen los servicios de la cita (0 si ninguno exige). */
+    public static BigDecimal calculateRequiredDeposit(Appointment appointment) {
+        return appointment.getServices()
+            .stream()
+            .map(AppointmentItem::getDepositAmount)
+            .filter(amount -> amount != null)
             .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 

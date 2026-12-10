@@ -15,6 +15,16 @@ public interface AppointmentService {
         CreateAppointmentRequest request
     );
 
+    /**
+     * Igual que {@link #create}, pero deja agendar sin abono aunque algún servicio lo exija:
+     * la cita queda con el abono pendiente para que el negocio lo registre después.
+     * La usan los canales donde el cliente agenda solo (bot de WhatsApp, API de n8n).
+     */
+    AppointmentResponse createWithPendingDeposit(
+        Long companyId,
+        CreateAppointmentRequest request
+    );
+
     AppointmentResponse findById(
         Long companyId,
         Long id

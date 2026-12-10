@@ -3,8 +3,9 @@ import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { Plus, CheckSquare, Square, Search } from 'lucide-react'
 import Modal from '../components/Modal'
-import { fmt, addMinutes, clientName } from './calendarHelpers'
-import { matchesSearch } from '../utils/format'
+import { fmt, addMinutes, clientName, methodLabels } from './calendarHelpers'
+import { serviceDeposit, effectiveDeposit } from './appointmentForm'
+import { matchesSearch, formatNumberWithDots, parseFormattedNumber } from '../utils/format'
 
 // A partir de cuántos elementos mostramos un buscador encima de la lista
 const SEARCH_THRESHOLD = 6
@@ -25,7 +26,7 @@ function joinSpanish(items) {
 
 export default function CreateAppointmentModal({
   isOpen, onClose, createForm, setCreateForm, clients, employees, catalog,
-  selectedServices, totalPrice, totalMinutes, onSave, saving, onToggleService
+  selectedServices, totalPrice, totalMinutes, requiredDeposit = 0, onSave, saving, onToggleService
 }) {
   const [clientQuery, setClientQuery] = useState('')
   const [serviceQuery, setServiceQuery] = useState('')
@@ -171,6 +172,11 @@ export default function CreateAppointmentModal({
                   {createForm.serviceIds.includes(c.id) ? <CheckSquare className="w-4 h-4 shrink-0" /> : <Square className="w-4 h-4 shrink-0" />}
                   <span className="truncate">{c.name}</span>
                   <span className="text-apple-secondary shrink-0">{c.durationMinutes}min</span>
+                  {serviceDeposit(c) > 0 && (
+                    <span className="shrink-0 px-1.5 py-0.5 rounded text-xs bg-amber-500/15 text-amber-700" title="Este servicio exige abono para agendar">
+                      Abono {fmt(serviceDeposit(c))}
+                    </span>
+                  )}
                   <span className="ml-auto font-medium shrink-0">{fmt(c.price)}</span>
                 </button>
               ))}
@@ -182,6 +188,47 @@ export default function CreateAppointmentModal({
               )}
             </div>
           </div>
+
+          {requiredDeposit > 0 && (
+            <fieldset className="border border-amber-500/40 bg-amber-500/5 rounded-xl p-3 space-y-3">
+              <legend className="px-1 text-sm font-medium text-amber-700">Abono obligatorio</legend>
+              <p className="text-sm text-apple-secondary -mt-1">
+                Estos servicios exigen un abono de <strong className="text-apple-text">{fmt(requiredDeposit)}</strong> para agendar. Se registra en la caja abierta.
+              </p>
+              <div>
+                <label className="label" htmlFor="apt-deposit">Valor del abono (COP)</label>
+                <input id="apt-deposit"
+                  type="text"
+                  inputMode="numeric"
+                  className="input-field"
+                  value={formatNumberWithDots(String(Math.round(effectiveDeposit(createForm, requiredDeposit))))}
+                  onChange={(e) => setCreateForm({ ...createForm, depositAmount: parseFormattedNumber(e.target.value) || '0' })}
+                  style={{ minHeight: '48px' }}
+                />
+              </div>
+              <div>
+                <span className="label" id="apt-deposit-method-label">Método de pago</span>
+                <div role="radiogroup" aria-labelledby="apt-deposit-method-label" className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {Object.entries(methodLabels).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="radio"
+                      aria-checked={createForm.depositMethod === key}
+                      onClick={() => setCreateForm({ ...createForm, depositMethod: key })}
+                      className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                        createForm.depositMethod === key
+                          ? 'bg-brand-500/20 text-brand-600'
+                          : 'bg-apple-hover text-apple-secondary hover:bg-stone-100'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </fieldset>
+          )}
 
           <div>
             <label className="label" htmlFor="apt-notes">Notas (opcional)</label>
@@ -203,6 +250,9 @@ export default function CreateAppointmentModal({
             <div className="text-right">
               <p className="text-sm text-apple-secondary">Total</p>
               <p className="text-lg font-bold text-emerald-600">{fmt(totalPrice)}</p>
+              {requiredDeposit > 0 && (
+                <p className="text-sm text-amber-700">Abono {fmt(effectiveDeposit(createForm, requiredDeposit))}</p>
+              )}
             </div>
           </div>
 
