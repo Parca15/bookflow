@@ -105,15 +105,15 @@ export default function AppointmentsPage() {
     setCreateForm((f) => ({ ...f, serviceIds: toggleId(f.serviceIds, id) }))
   }
 
-  const { selectedServices, totalPrice, totalMinutes } = summarizeServices(catalog, createForm.serviceIds)
+  const { selectedServices, totalPrice, totalMinutes, requiredDeposit } = summarizeServices(catalog, createForm.serviceIds)
 
   const handleCreate = async (e) => {
     e.preventDefault()
-    const error = validateAppointmentForm(createForm)
+    const error = validateAppointmentForm(createForm, requiredDeposit)
     if (error) return toast.error(error)
     setSavingCreate(true)
     try {
-      await appointmentService.create(user.companyId, buildAppointmentPayload(createForm))
+      await appointmentService.create(user.companyId, buildAppointmentPayload(createForm, requiredDeposit))
       toast.success('Cita creada'); setShowCreate(false); loadAppointments()
       queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
       queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
@@ -164,7 +164,7 @@ export default function AppointmentsPage() {
         </div>
       )}
 
-      <CreateAppointmentModal isOpen={showCreate} onClose={() => setShowCreate(false)} createForm={createForm} setCreateForm={setCreateForm} clients={clients} employees={employees} catalog={catalog} selectedServices={selectedServices} totalPrice={totalPrice} totalMinutes={totalMinutes} onSave={handleCreate} saving={savingCreate} onToggleService={toggleService} />
+      <CreateAppointmentModal isOpen={showCreate} onClose={() => setShowCreate(false)} createForm={createForm} setCreateForm={setCreateForm} clients={clients} employees={employees} catalog={catalog} selectedServices={selectedServices} totalPrice={totalPrice} totalMinutes={totalMinutes} requiredDeposit={requiredDeposit} onSave={handleCreate} saving={savingCreate} onToggleService={toggleService} />
 
       <AppointmentDetailModal appointment={selectedApt} clientMap={clientMap} employeeMap={employeeMap} onClose={() => setSelectedApt(null)} onAction={handleAction} />
     </div>

@@ -111,4 +111,10 @@ public interface AppointmentRepository
         @Param("onlyWithBalance") boolean onlyWithBalance,
         Pageable pageable
     );
+
+    /** Citas cuyo plazo para pagar el abono ya venció (las revisa UnpaidDepositCanceller). */
+    List<Appointment> findAllByStatusAndDepositDueAtLessThanEqual(
+        AppointmentStatus status,
+        java.time.LocalDateTime now
+    );
 }

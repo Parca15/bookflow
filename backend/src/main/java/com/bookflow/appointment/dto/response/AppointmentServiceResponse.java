@@ -16,4 +16,7 @@ public class AppointmentServiceResponse {
     private BigDecimal price;
 
     private Integer durationMinutes;
+
+    /** Abono que exige este servicio; null si no exige. */
+    private BigDecimal depositAmount;
 }

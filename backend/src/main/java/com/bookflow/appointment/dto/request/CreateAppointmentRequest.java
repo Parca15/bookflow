@@ -29,4 +29,11 @@ public class CreateAppointmentRequest {
     @Valid
     @NotEmpty
     private List<AppointmentServiceRequest> services;
+
+    /**
+     * Abono que se paga al agendar. Obligatorio (y al menos por el valor exigido)
+     * cuando alguno de los servicios exige abono; opcional en los demás casos.
+     */
+    @Valid
+    private AppointmentDepositRequest deposit;
 }

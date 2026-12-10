@@ -42,6 +42,14 @@ public final class WhatsappMessages {
             + (botEnabled ? "\n\nSi quieres agendar otra, escribe *menu*." : "");
     }
 
+    public static String cancelledUnpaidDeposit(AppointmentEventPayload p, boolean botEnabled) {
+        Appointment a = p.appointment();
+        return "Hola " + firstName(a.client().name()) + ", tu cita en *" + p.company().name()
+            + "* del " + date(a.date()) + " a las " + TIME.format(a.startTime())
+            + " se canceló porque no recibimos el abono a tiempo."
+            + (botEnabled ? "\n\nSi quieres agendar de nuevo, escribe *menu*." : "");
+    }
+
     public static String clientReminder(AppointmentEventPayload p, LocalDate today) {
         Appointment a = p.appointment();
         return "⏰ Recordatorio: " + firstName(a.client().name()) + ", tienes cita en *"

@@ -42,6 +42,10 @@ public class BusinessSettingsService {
         profile.setBusinessHours(blankToNull(request.businessHours()));
         profile.setDescription(blankToNull(request.description()));
         profile.setLogoDataUrl(blankToNull(request.logoDataUrl()));
+        profile.setDepositInstructions(blankToNull(request.depositInstructions()));
+        if (request.depositCancelHours() != null) {
+            profile.setDepositCancelHours(request.depositCancelHours());
+        }
         profileRepository.save(profile);
 
         return toResponse(company, profile);
@@ -64,7 +68,9 @@ public class BusinessSettingsService {
             company.getAddress(),
             profile == null ? null : profile.getBusinessHours(),
             profile == null ? null : profile.getDescription(),
-            profile == null ? null : profile.getLogoDataUrl()
+            profile == null ? null : profile.getLogoDataUrl(),
+            profile == null ? null : profile.getDepositInstructions(),
+            profile == null ? CompanyProfile.DEFAULT_DEPOSIT_CANCEL_HOURS : profile.getDepositCancelHours()
         );
     }
 

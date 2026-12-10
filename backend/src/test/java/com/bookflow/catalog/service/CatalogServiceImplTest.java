@@ -76,6 +76,61 @@ class CatalogServiceImplTest {
         assertEquals("Corte de cabello", result.getName());
     }
 
+    private CreateCatalogRequest depositRequest(String amount) {
+        CreateCatalogRequest req = new CreateCatalogRequest();
+        req.setName("Corte de cabello");
+        req.setPrice(new BigDecimal("25000"));
+        req.setDurationMinutes(30);
+        req.setDepositRequired(true);
+        req.setDepositAmount(amount == null ? null : new BigDecimal(amount));
+        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(catalogRepository.existsByCompanyIdAndName(1L, "Corte de cabello")).thenReturn(false);
+        when(catalogMapper.toEntity(any())).thenReturn(catalog);
+        return req;
+    }
+
+    @Test
+    void create_withDeposit_savesDeposit() {
+        CreateCatalogRequest req = depositRequest("10000");
+        when(catalogRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(catalogMapper.toResponse(any())).thenReturn(catalogResponse);
+
+        catalogService.create(1L, req);
+
+        assertTrue(catalog.isDepositRequired());
+        assertEquals(new BigDecimal("10000"), catalog.getDepositAmount());
+    }
+
+    @Test
+    void create_depositWithoutAmount_throws() {
+        CreateCatalogRequest req = depositRequest(null);
+
+        assertThrows(IllegalArgumentException.class, () -> catalogService.create(1L, req));
+        verify(catalogRepository, never()).save(any());
+    }
+
+    @Test
+    void create_depositAbovePrice_throws() {
+        CreateCatalogRequest req = depositRequest("30000");
+
+        assertThrows(IllegalArgumentException.class, () -> catalogService.create(1L, req));
+        verify(catalogRepository, never()).save(any());
+    }
+
+    @Test
+    void create_depositNotRequired_clearsAmount() {
+        CreateCatalogRequest req = depositRequest("10000");
+        req.setDepositRequired(false);
+        catalog.setDepositAmount(new BigDecimal("5000"));
+        when(catalogRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(catalogMapper.toResponse(any())).thenReturn(catalogResponse);
+
+        catalogService.create(1L, req);
+
+        assertFalse(catalog.isDepositRequired());
+        assertNull(catalog.getDepositAmount());
+    }
+
     @Test
     void create_duplicateName_throws() {
         CreateCatalogRequest req = new CreateCatalogRequest();

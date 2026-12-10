@@ -17,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -53,6 +54,7 @@ public class CatalogServiceImpl implements CatalogService {
         Catalog catalog = catalogMapper.toEntity(request);
 
         catalog.setCompany(company);
+        applyDeposit(catalog, request.getDepositRequired(), request.getDepositAmount());
 
         catalog = catalogRepository.save(catalog);
 
@@ -146,6 +148,7 @@ public class CatalogServiceImpl implements CatalogService {
         }
 
         catalogMapper.updateEntity(request, catalog);
+        applyDeposit(catalog, request.getDepositRequired(), request.getDepositAmount());
 
         catalog = catalogRepository.save(catalog);
 
@@ -186,5 +189,26 @@ public class CatalogServiceImpl implements CatalogService {
         catalog.setStatus(CatalogStatus.ACTIVE);
 
         catalogRepository.save(catalog);
+    }
+
+    /** Valida y guarda la configuración de abono del servicio. */
+    static void applyDeposit(Catalog catalog, Boolean required, BigDecimal amount) {
+        if (!Boolean.TRUE.equals(required)) {
+            catalog.setDepositRequired(false);
+            catalog.setDepositAmount(null);
+            return;
+        }
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException(
+                "Indica el valor del abono que exige el servicio."
+            );
+        }
+        if (amount.compareTo(catalog.getPrice()) > 0) {
+            throw new IllegalArgumentException(
+                "El abono no puede ser mayor que el precio del servicio."
+            );
+        }
+        catalog.setDepositRequired(true);
+        catalog.setDepositAmount(amount);
     }
 }

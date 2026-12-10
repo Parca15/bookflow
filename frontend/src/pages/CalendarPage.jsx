@@ -182,15 +182,15 @@ export default function CalendarPage() {
     setCreateForm((f) => ({ ...f, serviceIds: toggleId(f.serviceIds, id) }))
   }
 
-  const { selectedServices, totalPrice, totalMinutes } = summarizeServices(catalog, createForm.serviceIds)
+  const { selectedServices, totalPrice, totalMinutes, requiredDeposit } = summarizeServices(catalog, createForm.serviceIds)
 
   const handleCreate = async (e) => {
     e.preventDefault()
-    const error = validateAppointmentForm(createForm)
+    const error = validateAppointmentForm(createForm, requiredDeposit)
     if (error) return toast.error(error)
     setSavingCreate(true)
     try {
-      await appointmentService.create(user.companyId, buildAppointmentPayload(createForm))
+      await appointmentService.create(user.companyId, buildAppointmentPayload(createForm, requiredDeposit))
       toast.success('Cita creada')
       setShowCreateForm(false)
       loadAppointments()
@@ -319,7 +319,7 @@ export default function CalendarPage() {
         <DayPanel selectedDate={selectedDate} selectedDayApts={selectedDayApts} clientMap={clientMap} onOpenCreateForm={openCreateForm} onStatusChange={handleStatusChange} onOpenPaymentModal={openPaymentModal} onOpenInvoiceModal={openInvoiceModal} onOpenCouponModal={openCouponModal} cashOpen={cashOpen} paidAppointments={paidAppointments} appointmentService={appointmentService} />
       </div>
 
-      <CreateAppointmentModal isOpen={showCreateForm} onClose={() => setShowCreateForm(false)} createForm={createForm} setCreateForm={setCreateForm} clients={clients} employees={employees} catalog={catalog} selectedServices={selectedServices} totalPrice={totalPrice} totalMinutes={totalMinutes} onSave={handleCreate} saving={savingCreate} onToggleService={toggleService} />
+      <CreateAppointmentModal isOpen={showCreateForm} onClose={() => setShowCreateForm(false)} createForm={createForm} setCreateForm={setCreateForm} clients={clients} employees={employees} catalog={catalog} selectedServices={selectedServices} totalPrice={totalPrice} totalMinutes={totalMinutes} requiredDeposit={requiredDeposit} onSave={handleCreate} saving={savingCreate} onToggleService={toggleService} />
 
       <PaymentModal isOpen={showPaymentModal} onClose={() => setShowPaymentModal(false)} appointment={selectedAppointment} clientMap={clientMap} payments={payments} totalPaid={totalPaid} balance={balance} paymentForm={paymentForm} setPaymentForm={setPaymentForm} onPayment={handlePayment} saving={savingPayment} cashOpen={cashOpen} isPayFull={isPayFull} onOpenInvoice={openInvoiceModal} />
 

@@ -8,6 +8,7 @@ import { paymentService } from '../services/paymentService'
 import { cashService } from '../services/cashService'
 import { fmt, statusLabels, methodLabels, formatNumberWithDots, parseFormattedNumber, formatTime, serviceName, clientName } from '../utils/format'
 import { BentoCard } from '../components/BentoCard'
+import DepositPendingBadge from '../components/DepositPendingBadge'
 import Pagination from '../components/Pagination'
 import {
   CreditCard,
@@ -219,6 +220,7 @@ export default function PaymentsPage() {
                 <p className="text-sm text-apple-secondary">
                   Cita #{apt.id} · {apt.services?.length || 0} servicios
                 </p>
+                <DepositPendingBadge appointment={apt} className="mt-1" />
               </div>
               <span className="px-2 py-1 rounded-lg text-xs font-medium bg-blue-500/20 text-blue-400">
                 {statusLabels[apt.status]}
