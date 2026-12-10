@@ -16,6 +16,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { BentoCard } from '../components/BentoCard'
+import EInvoiceSettingsCard from '../components/EInvoiceSettingsCard'
 import useConfirm from '../hooks/useConfirm'
 import { useAuth } from '../context/AuthContext'
 import { settingsService } from '../services/settingsService'
@@ -271,7 +272,7 @@ export default function SettingsPage() {
           <Settings className="w-8 h-8 text-brand-500" />Configuración del negocio
         </h1>
         <p className="text-apple-secondary mt-1">
-          Datos que ven tus clientes y la conexión de WhatsApp para avisos y reservas.
+          Datos que ven tus clientes, la conexión de WhatsApp y la facturación electrónica.
         </p>
       </div>
 
@@ -473,6 +474,8 @@ export default function SettingsPage() {
                 </button>
               </div>
             </BentoCard>
+
+            <EInvoiceSettingsCard />
           </div>
         )}
       </div>

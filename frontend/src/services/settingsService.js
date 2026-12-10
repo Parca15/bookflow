@@ -15,4 +15,8 @@ export const settingsService = {
   // Chats de WhatsApp atendidos por una persona (el bot está en pausa)
   getHandoffs: () => api.get('/api/v1/whatsapp/handoffs'),
   releaseHandoff: (id) => api.post(`/api/v1/whatsapp/handoffs/${id}/release`),
+
+  einvoiceStatus: () => api.get('/api/v1/settings/einvoice/status'),
+  getEInvoice: () => api.get('/api/v1/settings/einvoice'),
+  updateEInvoice: (data) => api.put('/api/v1/settings/einvoice', data),
 }

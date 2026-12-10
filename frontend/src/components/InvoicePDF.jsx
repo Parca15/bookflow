@@ -1,6 +1,19 @@
+import { useEffect, useState } from 'react'
+import toast from 'react-hot-toast'
 import { downloadPdf } from '../utils/pdf'
-import { X, Download, Ticket } from 'lucide-react'
+import { X, Download, Ticket, Send, ExternalLink } from 'lucide-react'
 import { fmt, methodLabels, clientName, serviceName, formatTime } from '../utils/format'
+import { invoiceService } from '../services/invoiceService'
+import { settingsService } from '../services/settingsService'
+import { errorMessage } from '../pages/settingsHelpers'
+import { EINVOICE_STATUS_LABELS, DOCUMENT_KIND_LABELS } from '../pages/einvoiceHelpers'
+
+const EINVOICE_STYLES = {
+  ACCEPTED: 'bg-mint-500/20 text-mint-600',
+  REJECTED: 'bg-red-500/15 text-red-600',
+  ERROR: 'bg-accent-500/15 text-accent-600',
+  NOT_SENT: 'bg-apple-hover text-apple-secondary',
+}
 
 export default function InvoicePDF({ appointment, client, company, services, payments, totalPaid, balance, onClose }) {
   const subtotal = services.reduce((acc, s) => acc + (parseFloat(s.price) || 0), 0)
@@ -9,7 +22,49 @@ export default function InvoicePDF({ appointment, client, company, services, pay
   const totalAfterCoupon = Math.max(0, subtotal - couponDiscount)
   const isPaid = balance <= 0
   const finalAmount = isPaid ? totalAfterCoupon : balance
-  const invoiceNumber = `BF-${String(appointment.id).padStart(6, '0')}`
+  const companyId = company?.id
+  // Facturación electrónica: solo se muestra si el negocio la tiene encendida.
+  const [einvoiceOn, setEinvoiceOn] = useState(null)   // { enabled, ready, documentKind }
+  const [einvoice, setEinvoice] = useState(null)       // factura del backend con su estado DIAN
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    settingsService.einvoiceStatus()
+      .then(({ data }) => {
+        if (!alive) return
+        setEinvoiceOn(data)
+        if (data?.enabled && companyId) {
+          invoiceService.getByAppointment(companyId, appointment.id)
+            .then(({ data: inv }) => alive && setEinvoice(inv))
+            .catch(() => {})   // 404 = todavía no hay factura; 403 = el rol no puede consultarla
+        }
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [companyId, appointment.id])
+
+  const sendToDian = async () => {
+    if (!companyId) return
+    setSending(true)
+    try {
+      const { data } = await invoiceService.emitElectronic(companyId, appointment.id)
+      setEinvoice(data)
+      if (data.einvoiceStatus === 'ACCEPTED') toast.success('La DIAN validó la factura')
+      else if (data.einvoiceStatus === 'REJECTED') toast.error('La DIAN rechazó la factura')
+      else toast.error('No se pudo enviar a la DIAN. Intenta de nuevo.')
+    } catch (err) {
+      toast.error(errorMessage(err, 'No se pudo enviar la factura a la DIAN'))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const accepted = einvoice?.einvoiceStatus === 'ACCEPTED'
+  const einvoiceStatus = einvoice?.einvoiceStatus || 'NOT_SENT'
+  const invoiceNumber = accepted && einvoice.einvoiceNumber
+    ? einvoice.einvoiceNumber
+    : `BF-${String(appointment.id).padStart(6, '0')}`
   const issueDate = new Date().toLocaleDateString('es-CO', {
     year: 'numeric', month: 'long', day: 'numeric'
   })
@@ -50,7 +105,11 @@ export default function InvoicePDF({ appointment, client, company, services, pay
               {company?.address && <div>{company.address}</div>}
               {company?.email && <div>{company.email}</div>}
             </div>
-            <h3 className="text-gray-600 font-normal mt-4">FACTURA DE VENTA</h3>
+            <h3 className="text-gray-600 font-normal mt-4">
+              {accepted && einvoice.einvoiceKind === 'POS'
+                ? 'DOCUMENTO EQUIVALENTE POS ELECTRÓNICO'
+                : accepted ? 'FACTURA ELECTRÓNICA DE VENTA' : 'FACTURA DE VENTA'}
+            </h3>
           </div>
 
           <div className="grid grid-cols-2 gap-8 mb-6">
@@ -158,10 +217,57 @@ export default function InvoicePDF({ appointment, client, company, services, pay
             )}
           </div>
 
+          {accepted && (
+            <div className="mt-4 text-xs text-gray-600 break-all space-y-1">
+              <div>
+                <strong>{einvoice.einvoiceKind === 'POS' ? 'CUDE' : 'CUFE'}:</strong> {einvoice.einvoiceKey}
+              </div>
+              {einvoice.einvoiceQr && (
+                <div>
+                  <strong>Consulta DIAN:</strong> {einvoice.einvoiceQr}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="text-center text-xs text-gray-400 mt-6 border-t border-gray-200 pt-4">
             Desarrollado por BookFlow
           </div>
         </div>
+
+        {einvoiceOn?.enabled && (
+          <div className="mb-4 p-3 rounded-xl border border-apple-border space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm font-medium">
+                {DOCUMENT_KIND_LABELS[einvoice?.einvoiceKind || einvoiceOn.documentKind] || 'Factura electrónica'}
+              </span>
+              <span className={`px-2.5 py-1 rounded-full text-xs font-medium ${EINVOICE_STYLES[einvoiceStatus]}`}>
+                {EINVOICE_STATUS_LABELS[einvoiceStatus]}
+              </span>
+            </div>
+            {einvoice?.einvoiceMessage && !accepted && (
+              <p className="text-sm text-apple-secondary">{einvoice.einvoiceMessage}</p>
+            )}
+            {!einvoiceOn.ready && !accepted && (
+              <p className="text-sm text-apple-secondary">
+                El proveedor de facturación electrónica aún no está activo en el servidor.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {!accepted && (
+                <button type="button" className="btn-primary" onClick={sendToDian} disabled={sending || !einvoiceOn.ready}>
+                  <Send className="w-4 h-4" />
+                  {sending ? 'Enviando...' : einvoiceStatus === 'NOT_SENT' ? 'Enviar a la DIAN' : 'Reintentar envío'}
+                </button>
+              )}
+              {accepted && einvoice.einvoicePdfUrl && (
+                <a className="btn-secondary" href={einvoice.einvoicePdfUrl} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="w-4 h-4" />Ver representación gráfica
+                </a>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="flex gap-3">
           <button onClick={onClose} className="btn-secondary flex-1 justify-center py-3 rounded-xl">

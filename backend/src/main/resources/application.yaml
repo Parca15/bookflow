@@ -50,6 +50,21 @@ whatsapp:
   webhook-token: ${WHATSAPP_WEBHOOK_TOKEN:}
   send-delay-ms: ${WHATSAPP_SEND_DELAY_MS:1500}
 
+# Facturación electrónica DIAN. Cada negocio factura con su propio NIT; aquí solo van
+# las credenciales de la cuenta "casa de software" de Bookflow en el proveedor.
+# Sin MATIAS_API_URL y MATIAS_API_TOKEN la sección se ve pero no emite.
+einvoice:
+  provider: ${EINVOICE_PROVIDER:matias}
+  software-owner: ${EINVOICE_SOFTWARE_OWNER:}
+  software-company: ${EINVOICE_SOFTWARE_COMPANY:}
+  software-name: ${EINVOICE_SOFTWARE_NAME:Bookflow}
+  matias:
+    # Sandbox: https://sandbox-api.matias-api.com/api/ubl2.1 (la de producción la entrega MATIAS al contratar)
+    url: ${MATIAS_API_URL:}
+    token: ${MATIAS_API_TOKEN:}
+    invoice-type-id: ${MATIAS_INVOICE_TYPE_ID:7}
+    pos-type-id: ${MATIAS_POS_TYPE_ID:20}
+
 # Sesión en cookie HttpOnly (ver SessionCookie).
 auth:
   cookie:

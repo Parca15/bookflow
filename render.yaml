@@ -43,6 +43,16 @@ services:
         sync: false
       - key: WHATSAPP_WEBHOOK_TOKEN
         sync: false
+      # Facturación electrónica DIAN vía MATIAS API (cuenta "casa de software" de Bookflow).
+      # MATIAS_API_URL: https://sandbox-api.matias-api.com/api/ubl2.1 para pruebas.
+      - key: MATIAS_API_URL
+        sync: false
+      - key: MATIAS_API_TOKEN
+        sync: false
+      - key: EINVOICE_SOFTWARE_OWNER
+        sync: false
+      - key: EINVOICE_SOFTWARE_COMPANY
+        sync: false
       # Sentry (errores del backend). Vacía = no se envía nada. Ver docs/MONITORING.md
       - key: SENTRY_DSN
         sync: false
