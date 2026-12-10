@@ -432,6 +432,54 @@ class AppointmentServiceImplTest {
             () -> appointmentService.update(COMPANY_ID, 99L, updateRequest(LocalTime.of(10, 0))));
     }
 
+    // ---------- servicios del empleado ----------
+
+    private Catalog otherService() {
+        Catalog beard = new Catalog();
+        beard.setId(31L);
+        beard.setCompany(company);
+        beard.setStatus(CatalogStatus.ACTIVE);
+        return beard;
+    }
+
+    @Test
+    void create_employeeWithoutMarkedServices_canDoAnyService() {
+        assertDoesNotThrow(() -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+    }
+
+    @Test
+    void create_employeeOffersService_ok() {
+        employee.getServices().add(haircut);
+
+        assertDoesNotThrow(() -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+    }
+
+    @Test
+    void create_employeeDoesNotOfferService_throws() {
+        employee.setName("Ana");
+        employee.getServices().add(otherService());
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.create(COMPANY_ID, request(LocalTime.of(10, 0))));
+        assertTrue(ex.getMessage().contains("Ana no ofrece"));
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void update_sameEmployeeAndServices_skipsServiceCheck() {
+        // Cita de antes de marcar servicios: se puede seguir moviendo de hora.
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0), LocalTime.of(9, 30));
+        a.setEmployee(employee);
+        AppointmentItem item = new AppointmentItem();
+        item.setCatalog(haircut);
+        a.getServices().add(item);
+        employee.getServices().add(otherService());
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date)).thenReturn(List.of(a));
+
+        assertDoesNotThrow(() -> appointmentService.update(COMPANY_ID, 99L, updateRequest(LocalTime.of(9, 15))));
+    }
+
     // ---------- status ----------
 
     @Test

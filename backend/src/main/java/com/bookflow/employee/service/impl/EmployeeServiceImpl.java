@@ -1,5 +1,7 @@
 package com.bookflow.employee.service.impl;
 
+import com.bookflow.catalog.entity.Catalog;
+import com.bookflow.catalog.repository.CatalogRepository;
 import com.bookflow.common.exception.ResourceAlreadyExistsException;
 import com.bookflow.common.exception.ResourceNotFoundException;
 import com.bookflow.company.entity.Company;
@@ -17,7 +19,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +31,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final EmployeeMapper employeeMapper;
     private final CompanyRepository companyRepository;
+    private final CatalogRepository catalogRepository;
 
     @Override
     public EmployeeResponse create(
@@ -55,6 +60,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         Employee employee = employeeMapper.toEntity(request);
 
         employee.setCompany(company);
+        employee.setServices(findServices(companyId, request.getServiceIds()));
 
         employee = employeeRepository.save(employee);
 
@@ -171,6 +177,10 @@ public class EmployeeServiceImpl implements EmployeeService {
         }
 
         employeeMapper.updateEntity(request, employee);
+        if (request.getServiceIds() != null) {
+            employee.getServices().clear();
+            employee.getServices().addAll(findServices(companyId, request.getServiceIds()));
+        }
 
         employee = employeeRepository.save(employee);
 
@@ -211,5 +221,23 @@ public class EmployeeServiceImpl implements EmployeeService {
         employee.setStatus(EmployeeStatus.ACTIVE);
 
         employeeRepository.save(employee);
+    }
+
+    /** Servicios del negocio con esos ids; vacío o null = ninguno marcado (hace todos). */
+    private Set<Catalog> findServices(Long companyId, List<Long> serviceIds) {
+        Set<Catalog> services = new LinkedHashSet<>();
+        if (serviceIds == null) {
+            return services;
+        }
+        for (Long id : serviceIds) {
+            if (id == null) {
+                continue;
+            }
+            services.add(catalogRepository.findByIdAndCompanyId(id, companyId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                    "No se encontró el servicio con id: " + id
+                )));
+        }
+        return services;
     }
 }

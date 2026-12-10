@@ -91,7 +91,7 @@ public class IntegrationApiService {
             employeeRepository.findAllByCompanyIdAndStatus(companyId, EmployeeStatus.ACTIVE)
                 .stream()
                 .sorted(Comparator.comparing(Employee::getName))
-                .map(e -> new EmployeeItem(e.getId(), e.getName(), e.getPosition()))
+                .map(IntegrationApiService::toEmployeeItem)
                 .toList(),
             profileRepository.findById(companyId)
                 .map(CompanyProfile::getDepositInstructions)
@@ -110,7 +110,7 @@ public class IntegrationApiService {
         List<Catalog> catalogs = findActiveCatalogs(companyId, catalogIds);
         int duration = catalogs.stream().mapToInt(Catalog::getDurationMinutes).sum();
 
-        List<Slot> slots = findSlots(companyId, date, duration, employeeId, stepMinutes);
+        List<Slot> slots = findSlots(companyId, date, duration, catalogIds, employeeId, stepMinutes);
 
         return new AvailabilityResponse(
             date,
@@ -131,7 +131,7 @@ public class IntegrationApiService {
 
         Long employeeId = request.employeeId();
         if (employeeId == null) {
-            employeeId = findSlots(companyId, request.date(), duration, null, 5)
+            employeeId = findSlots(companyId, request.date(), duration, request.catalogIds(), null, 5)
                 .stream()
                 .filter(slot -> slot.startTime().equals(request.startTime()))
                 .map(Slot::employeeId)
@@ -196,7 +196,7 @@ public class IntegrationApiService {
             .stream()
             .filter(e -> PhoneNumbers.sameNumber(e.getPhone(), phone, country))
             .min(Comparator.comparing(Employee::getId))
-            .map(e -> new EmployeeItem(e.getId(), e.getName(), e.getPosition()));
+            .map(IntegrationApiService::toEmployeeItem);
     }
 
     /** Citas programadas de un profesional entre dos fechas (incluidas), en orden. */
@@ -241,6 +241,7 @@ public class IntegrationApiService {
         Long companyId,
         LocalDate date,
         int durationMinutes,
+        List<Long> catalogIds,
         Long employeeId,
         int stepMinutes
     ) {
@@ -266,8 +267,17 @@ public class IntegrationApiService {
                 .filter(e -> e.getStatus() == EmployeeStatus.ACTIVE)
                 .map(List::of)
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró el profesional."));
+            if (!employees.get(0).offersAll(catalogIds)) {
+                throw new IllegalArgumentException(
+                    employees.get(0).getName() + " no ofrece ese servicio."
+                );
+            }
         } else {
-            employees = employeeRepository.findAllByCompanyIdAndStatus(companyId, EmployeeStatus.ACTIVE);
+            // "Me da igual": solo entre los que hacen todos los servicios pedidos.
+            employees = employeeRepository.findAllByCompanyIdAndStatus(companyId, EmployeeStatus.ACTIVE)
+                .stream()
+                .filter(e -> e.offersAll(catalogIds))
+                .toList();
         }
 
         ScheduleDay day = ScheduleDay.valueOf(date.getDayOfWeek().name());
@@ -326,6 +336,12 @@ public class IntegrationApiService {
     private static boolean overlaps(LocalTime start, LocalTime end, List<Appointment> busy) {
         return busy.stream().anyMatch(a ->
             start.isBefore(a.getEndTime()) && end.isAfter(a.getStartTime())
+        );
+    }
+
+    private static EmployeeItem toEmployeeItem(Employee e) {
+        return new EmployeeItem(
+            e.getId(), e.getName(), e.getPosition(), e.getServiceIds().stream().sorted().toList()
         );
     }
 

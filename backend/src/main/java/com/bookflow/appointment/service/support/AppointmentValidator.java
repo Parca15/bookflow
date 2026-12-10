@@ -89,6 +89,15 @@ public class AppointmentValidator {
         }
     }
 
+    /** El empleado debe ofrecer todos los servicios de la cita (sin servicios marcados = todos). */
+    public void validateEmployeeOffersServices(Employee employee, List<Long> catalogIds) {
+        if (!employee.offersAll(catalogIds)) {
+            throw new IllegalArgumentException(
+                employee.getName() + " no ofrece todos los servicios seleccionados."
+            );
+        }
+    }
+
     public void validateClientActive(Client client) {
         if (client.getStatus() != ClientStatus.ACTIVE) {
             throw new IllegalArgumentException(
