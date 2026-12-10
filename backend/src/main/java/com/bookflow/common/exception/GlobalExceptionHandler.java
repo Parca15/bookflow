@@ -178,22 +178,63 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler(Exception.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public ErrorResponse handleException(
+    /** Parámetros de la URL que faltan o no tienen el formato esperado: error del cliente, no 500. */
+    @ExceptionHandler({
+        org.springframework.web.bind.MissingServletRequestParameterException.class,
+        org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+        org.springframework.data.mapping.PropertyReferenceException.class,
+        java.time.DateTimeException.class
+    })
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleBadRequestParameter(
         Exception ex,
         HttpServletRequest request
     ) {
 
-        log.error("Error no controlado en {}: {}", request.getRequestURI(), ex.getMessage(), ex);
+        String message;
+        if (ex instanceof org.springframework.web.bind.MissingServletRequestParameterException missing) {
+            message = "Falta el parámetro: " + missing.getParameterName();
+        } else if (ex instanceof java.time.DateTimeException) {
+            message = "La fecha indicada no es válida.";
+        } else {
+            message = "Parámetro no válido en la solicitud.";
+        }
 
         return new ErrorResponse(
             LocalDateTime.now(),
-            HttpStatus.INTERNAL_SERVER_ERROR.value(),
-            HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(),
-            "Error interno del servidor. Contacta al administrador.",
+            HttpStatus.BAD_REQUEST.value(),
+            HttpStatus.BAD_REQUEST.getReasonPhrase(),
+            message,
             request.getRequestURI()
         );
+    }
+
+    @ExceptionHandler(Exception.class)
+    public org.springframework.http.ResponseEntity<ErrorResponse> handleException(
+        Exception ex,
+        HttpServletRequest request
+    ) {
+
+        // Spring Data puede envolver un orden por un campo que no existe (?sort=...).
+        for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.springframework.data.mapping.PropertyReferenceException) {
+                return org.springframework.http.ResponseEntity
+                    .badRequest()
+                    .body(handleBadRequestParameter((Exception) cause, request));
+            }
+        }
+
+        log.error("Error no controlado en {}: {}", request.getRequestURI(), ex.getMessage(), ex);
+
+        return org.springframework.http.ResponseEntity
+            .status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(new ErrorResponse(
+                LocalDateTime.now(),
+                HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(),
+                "Error interno del servidor. Contacta al administrador.",
+                request.getRequestURI()
+            ));
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

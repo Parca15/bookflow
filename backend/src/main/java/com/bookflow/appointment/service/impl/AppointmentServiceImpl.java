@@ -51,6 +51,13 @@ public class AppointmentServiceImpl implements AppointmentService {
     public static final String CANNOT_CANCEL_PAID =
         "No se puede cancelar una cita que ya tiene pagos o abonos registrados.";
 
+    public static final String CANNOT_EDIT_COMPLETED =
+        "La cita ya se completó: no se puede modificar.";
+
+    public static final String TOTAL_BELOW_PAID =
+        "El nuevo valor de la cita quedaría por debajo de lo que ya se pagó. "
+            + "Anula el pago o elige otros servicios.";
+
     private final AppointmentRepository appointmentRepository;
     private final AppointmentLookup lookup;
     private final AppointmentValidator validator;
@@ -245,6 +252,11 @@ public class AppointmentServiceImpl implements AppointmentService {
         Appointment appointment = lookup.findAppointment(id, companyId);
 
         validator.validateAppointmentCanBeModified(appointment);
+        // Una cita completada ya se cobró (y quizá se facturó): cambiarle la fecha,
+        // el empleado o los servicios descuadraría la caja, los reportes y la factura.
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
+            throw new IllegalArgumentException(CANNOT_EDIT_COMPLETED);
+        }
 
         // Solo se revisa si el empleado hace esos servicios cuando cambian, para que
         // una cita de antes se pueda seguir editando (por ejemplo, la hora o las notas).
@@ -270,6 +282,16 @@ public class AppointmentServiceImpl implements AppointmentService {
             itemFactory.createItems(appointment, companyId, request.getServices())
         );
 
+        // El cupón se recalcula con los servicios nuevos (un porcentaje no puede quedar
+        // calculado sobre el precio anterior).
+        BigDecimal subtotal = AppointmentResponseBuilder.calculateSubtotal(appointment);
+        if (appointment.getPromotion() != null) {
+            appointment.setCouponDiscountAmount(
+                AppointmentCouponHandler.calculateDiscountAmount(appointment.getPromotion(), subtotal)
+            );
+        }
+        validateTotalCoversPaid(companyId, appointment, subtotal);
+
         return responseBuilder.build(appointmentRepository.save(appointment));
     }
 
@@ -283,6 +305,11 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         validator.validateAppointmentCanBeModified(appointment);
         couponHandler.apply(appointment, companyId, request.getCode());
+        validateTotalCoversPaid(
+            companyId,
+            appointment,
+            AppointmentResponseBuilder.calculateSubtotal(appointment)
+        );
 
         return responseBuilder.build(appointmentRepository.save(appointment));
     }
@@ -331,6 +358,27 @@ public class AppointmentServiceImpl implements AppointmentService {
         }
 
         appointment.setStatus(AppointmentStatus.CANCELLED);
+    }
+
+    /**
+     * Lo ya pagado no puede superar el nuevo total de la cita: el saldo quedaría
+     * negativo y la caja tendría dinero que ninguna cita justifica.
+     */
+    private void validateTotalCoversPaid(Long companyId, Appointment appointment, BigDecimal subtotal) {
+        if (appointment.getId() == null) {
+            return;
+        }
+        BigDecimal paid = paymentService.calculateTotalPaid(companyId, appointment.getId());
+        if (paid == null || paid.signum() <= 0) {
+            return;
+        }
+        BigDecimal discount = appointment.getCouponDiscountAmount() == null
+            ? BigDecimal.ZERO
+            : appointment.getCouponDiscountAmount();
+        BigDecimal total = subtotal.subtract(discount).max(BigDecimal.ZERO);
+        if (total.compareTo(paid) < 0) {
+            throw new IllegalArgumentException(TOTAL_BELOW_PAID);
+        }
     }
 
     /** Datos ya validados de una cita nueva o editada. */

@@ -202,4 +202,47 @@ class PromotionServiceImplTest {
         promotionService.incrementUsedCount(promotion);
         assertEquals(2, promotion.getUsedCount());
     }
+
+    // ---------- reglas entre campos ----------
+
+    private static com.bookflow.promotion.entity.Promotion rulesPromotion() {
+        com.bookflow.promotion.entity.Promotion p = new com.bookflow.promotion.entity.Promotion();
+        p.setType(com.bookflow.promotion.entity.PromotionType.COUPON);
+        p.setCode("QA");
+        p.setDiscountType(com.bookflow.promotion.entity.DiscountType.PERCENTAGE);
+        p.setDiscountValue(new java.math.BigDecimal("20"));
+        p.setStartDate(java.time.LocalDateTime.of(2026, 12, 1, 0, 0));
+        p.setEndDate(java.time.LocalDateTime.of(2026, 12, 31, 0, 0));
+        return p;
+    }
+
+    @org.junit.jupiter.api.Test
+    void validateRules_validCoupon_passes() {
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(
+            () -> com.bookflow.promotion.service.impl.PromotionServiceImpl.validateRules(rulesPromotion()));
+    }
+
+    @org.junit.jupiter.api.Test
+    void validateRules_percentageOver100_throws() {
+        com.bookflow.promotion.entity.Promotion p = rulesPromotion();
+        p.setDiscountValue(new java.math.BigDecimal("150"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+            () -> com.bookflow.promotion.service.impl.PromotionServiceImpl.validateRules(p));
+    }
+
+    @org.junit.jupiter.api.Test
+    void validateRules_endBeforeStart_throws() {
+        com.bookflow.promotion.entity.Promotion p = rulesPromotion();
+        p.setEndDate(java.time.LocalDateTime.of(2026, 11, 1, 0, 0));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+            () -> com.bookflow.promotion.service.impl.PromotionServiceImpl.validateRules(p));
+    }
+
+    @org.junit.jupiter.api.Test
+    void validateRules_couponWithoutCode_throws() {
+        com.bookflow.promotion.entity.Promotion p = rulesPromotion();
+        p.setCode(" ");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+            () -> com.bookflow.promotion.service.impl.PromotionServiceImpl.validateRules(p));
+    }
 }

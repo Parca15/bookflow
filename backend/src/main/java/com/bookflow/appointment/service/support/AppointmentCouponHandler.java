@@ -111,15 +111,16 @@ public class AppointmentCouponHandler {
         }
     }
 
-    /** Porcentaje sobre el subtotal, o valor fijo sin pasar del subtotal. */
-    static BigDecimal calculateDiscountAmount(
+    /** Porcentaje sobre el subtotal, o valor fijo; nunca más que el subtotal. */
+    public static BigDecimal calculateDiscountAmount(
         Promotion promotion,
         BigDecimal subtotal
     ) {
         if (promotion.getDiscountType() == DiscountType.PERCENTAGE) {
             return subtotal
                 .multiply(promotion.getDiscountValue())
-                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                .min(subtotal.setScale(2, RoundingMode.HALF_UP));
         }
 
         return promotion

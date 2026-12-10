@@ -72,4 +72,16 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
     @Transactional
     @Query(value = "DELETE FROM appointments WHERE client_id = :clientId", nativeQuery = true)
     void deleteAppointmentsByClientId(@Param("clientId") Long clientId);
+
+    /** Clientes creados en el rango (la columna created_at la llena la base de datos). */
+    @Query(
+        value = "SELECT COUNT(*) FROM clients WHERE company_id = :companyId "
+            + "AND created_at >= :from AND created_at < :to",
+        nativeQuery = true
+    )
+    long countCreatedBetween(
+        @Param("companyId") Long companyId,
+        @Param("from") java.time.LocalDateTime from,
+        @Param("to") java.time.LocalDateTime to
+    );
 }

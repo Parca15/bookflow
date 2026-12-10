@@ -244,7 +244,7 @@ export default function ReportsPage() {
       <div ref={reportRef} className="bg-[var(--apple-card)] border border-apple-border p-6 rounded-2xl">
         {/* Encabezado del PDF */}
         <div className="text-center mb-6 border-b border-gray-200 pb-4">
-          <h2 className="text-xl font-bold">{company?.name || 'BookFlow'}</h2>
+          <h2 className="text-xl font-bold">{company?.businessName || company?.name || 'BookFlow'}</h2>
           <p className="text-sm text-gray-500">{company?.address || ''} {company?.phone ? `· Tel: ${company.phone}` : ''}</p>
           <p className="text-lg font-semibold mt-2">Reporte {view === 'daily' ? 'Diario' : 'Mensual'}</p>
           <p className="text-sm text-gray-600">{periodLabel}</p>

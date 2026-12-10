@@ -9,7 +9,9 @@ import com.bookflow.company.repository.CompanyRepository;
 import com.bookflow.promotion.dto.request.CreatePromotionRequest;
 import com.bookflow.promotion.dto.request.UpdatePromotionRequest;
 import com.bookflow.promotion.dto.response.PromotionResponse;
+import com.bookflow.promotion.entity.DiscountType;
 import com.bookflow.promotion.entity.Promotion;
+import com.bookflow.promotion.entity.PromotionType;
 import com.bookflow.promotion.entity.PromotionStatus;
 import com.bookflow.promotion.mapper.PromotionMapper;
 import com.bookflow.promotion.repository.PromotionRepository;
@@ -18,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -70,8 +73,26 @@ public class PromotionServiceImpl implements PromotionService {
             promotion.setServices(services);
         }
 
+        validateRules(promotion);
         promotion = promotionRepository.save(promotion);
         return promotionMapper.toResponse(promotion);
+    }
+
+    /** Reglas que no caben en las anotaciones porque dependen de varios campos. */
+    public static void validateRules(Promotion promotion) {
+        if (promotion.getDiscountType() == DiscountType.PERCENTAGE
+            && promotion.getDiscountValue() != null
+            && promotion.getDiscountValue().compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new IllegalArgumentException("El descuento en porcentaje no puede superar el 100 %.");
+        }
+        if (promotion.getStartDate() != null && promotion.getEndDate() != null
+            && !promotion.getEndDate().isAfter(promotion.getStartDate())) {
+            throw new IllegalArgumentException("La fecha de fin debe ser posterior a la fecha de inicio.");
+        }
+        if (promotion.getType() == PromotionType.COUPON
+            && (promotion.getCode() == null || promotion.getCode().isBlank())) {
+            throw new IllegalArgumentException("Un cupón necesita un código.");
+        }
     }
 
     @Override
@@ -111,6 +132,7 @@ public class PromotionServiceImpl implements PromotionService {
             promotion.setServices(services);
         }
 
+        validateRules(promotion);
         promotion = promotionRepository.save(promotion);
         return promotionMapper.toResponse(promotion);
     }
