@@ -30,7 +30,7 @@ public final class WhatsappMessages {
     public static String rescheduled(AppointmentEventPayload p) {
         Appointment a = p.appointment();
         return "Hola " + firstName(a.client().name()) + ", tu cita en *" + p.company().name()
-            + "* cambió de horario. Ahora es:\n\n"
+            + "* cambió. Así quedó:\n\n"
             + details(a, true)
             + address(p);
     }
@@ -62,8 +62,39 @@ public final class WhatsappMessages {
         Appointment a = p.appointment();
         return "⏰ Recordatorio para " + firstName(a.employee().name()) + ": tienes cita "
             + relativeDay(a.date(), today) + ".\n\n"
-            + "👤 Cliente: " + a.client().name() + "\n"
+            + clientLine(a)
             + details(a, false);
+    }
+
+    public static String employeeCreated(AppointmentEventPayload p, LocalDate today) {
+        Appointment a = p.appointment();
+        return "📌 " + firstName(a.employee().name()) + ", tienes una cita nueva "
+            + relativeDay(a.date(), today) + ".\n\n"
+            + clientLine(a)
+            + details(a, false);
+    }
+
+    public static String employeeRescheduled(AppointmentEventPayload p, LocalDate today) {
+        Appointment a = p.appointment();
+        return "🔄 " + firstName(a.employee().name()) + ", una de tus citas cambió. Ahora es "
+            + relativeDay(a.date(), today) + ".\n\n"
+            + clientLine(a)
+            + details(a, false);
+    }
+
+    public static String employeeReassignedAway(AppointmentEventPayload p, AppointmentEventPayload.Person previous,
+                                                LocalDate today) {
+        Appointment a = p.appointment();
+        return "↪️ " + firstName(previous.name()) + ", tu cita de " + relativeDay(a.date(), today)
+            + " a las " + TIME.format(a.startTime()) + " con " + a.client().name()
+            + " pasó a " + a.employee().name() + ".";
+    }
+
+    public static String employeeCancelled(AppointmentEventPayload p, LocalDate today) {
+        Appointment a = p.appointment();
+        return "❌ " + firstName(a.employee().name()) + ", se canceló tu cita de "
+            + relativeDay(a.date(), today) + " a las " + TIME.format(a.startTime())
+            + " con " + a.client().name() + ".";
     }
 
     public static String test(String businessName) {
@@ -85,6 +116,12 @@ public final class WhatsappMessages {
                 .collect(Collectors.joining(", ")));
         }
         return sb.toString().stripTrailing();
+    }
+
+    private static String clientLine(Appointment a) {
+        String phone = a.client().phone();
+        return "👤 Cliente: " + a.client().name()
+            + (phone == null || phone.isBlank() ? "" : " (" + phone.trim() + ")") + "\n";
     }
 
     private static String address(AppointmentEventPayload p) {

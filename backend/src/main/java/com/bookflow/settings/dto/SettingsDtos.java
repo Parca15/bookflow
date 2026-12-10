@@ -63,6 +63,7 @@ public final class SettingsDtos {
         boolean notifyCreated,
         boolean notifyRescheduled,
         boolean notifyCancelled,
+        boolean notifyEmployee,
         boolean remindClient,
         boolean remindEmployee,
         int reminderHoursBefore,
@@ -75,6 +76,7 @@ public final class SettingsDtos {
         boolean notifyCreated,
         boolean notifyRescheduled,
         boolean notifyCancelled,
+        boolean notifyEmployee,
         boolean remindClient,
         boolean remindEmployee,
         @Min(value = 1, message = "Mínimo 1 hora") @Max(value = 72, message = "Máximo 72 horas")

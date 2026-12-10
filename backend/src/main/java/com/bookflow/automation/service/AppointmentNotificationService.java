@@ -11,6 +11,7 @@ import com.bookflow.automation.repository.AutomationAppointmentRepository;
 import com.bookflow.automation.repository.CompanyIntegrationRepository;
 import com.bookflow.automation.whatsapp.WhatsappNotifier;
 import com.bookflow.automation.whatsapp.WhatsappProperties;
+import com.bookflow.employee.repository.EmployeeRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -35,6 +36,7 @@ public class AppointmentNotificationService {
     private final AutomationAppointmentRepository appointmentRepository;
     private final CompanyIntegrationRepository integrationRepository;
     private final AppointmentPayloadFactory payloadFactory;
+    private final EmployeeRepository employeeRepository;
     private final WebhookSender webhookSender;
     private final WhatsappNotifier whatsappNotifier;
     private final AutomationProperties properties;
@@ -42,7 +44,11 @@ public class AppointmentNotificationService {
     private final TransactionTemplate transactionTemplate;
 
     /** Datos de la cita armados dentro de la transacción, listos para enviar fuera de ella. */
-    record Prepared(CompanyIntegration integration, AppointmentEventPayload payload) {
+    record Prepared(
+        CompanyIntegration integration,
+        AppointmentEventPayload payload,
+        AppointmentEventPayload.Person previousEmployee
+    ) {
     }
 
     public void handle(AppointmentChangedEvent event) {
@@ -53,11 +59,11 @@ public class AppointmentNotificationService {
             );
         }
 
-        prepare(event.appointmentId(), event.type()).ifPresent(p -> {
+        prepare(event.appointmentId(), event.type(), event.previousEmployeeId()).ifPresent(p -> {
             if (sendsToN8n(p.integration())) {
                 webhookSender.send(p.payload());
             }
-            whatsappNotifier.notifyEvent(p.integration(), event.type(), p.payload());
+            whatsappNotifier.notifyEvent(p.integration(), event.type(), p.payload(), p.previousEmployee());
         });
     }
 
@@ -139,7 +145,7 @@ public class AppointmentNotificationService {
         return properties.webhookConfigured() && integration.isEnabled();
     }
 
-    private Optional<Prepared> prepare(Long appointmentId, AppointmentEventType type) {
+    private Optional<Prepared> prepare(Long appointmentId, AppointmentEventType type, Long previousEmployeeId) {
         Optional<Prepared> result = transactionTemplate.execute(status ->
             appointmentRepository.findDetailedById(appointmentId).flatMap(a -> {
                 Optional<CompanyIntegration> integration =
@@ -152,9 +158,15 @@ public class AppointmentNotificationService {
                     // Cambios sobre citas viejas (p. ej. cerrar el día anterior) no se notifican.
                     return Optional.empty();
                 }
+                AppointmentEventPayload.Person previousEmployee = previousEmployeeId == null ? null
+                    : employeeRepository.findById(previousEmployeeId)
+                        .map(e -> new AppointmentEventPayload.Person(e.getId(), e.getName(), e.getPhone(),
+                            PhoneNumbers.toWhatsapp(e.getPhone(), properties.getDefaultCountryCode())))
+                        .orElse(null);
                 return Optional.of(new Prepared(
                     integration.get(),
-                    payloadFactory.build(a, integration.get(), type)
+                    payloadFactory.build(a, integration.get(), type),
+                    previousEmployee
                 ));
             })
         );

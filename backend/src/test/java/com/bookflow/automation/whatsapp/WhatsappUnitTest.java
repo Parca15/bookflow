@@ -283,6 +283,64 @@ class WhatsappUnitTest {
     }
 
     @Test
+    void employeeHearsAboutNewChangedAndCancelledAppointments() {
+        FakeProvider provider = new FakeProvider();
+        WhatsappNotifier notifier = notifier(provider);
+
+        // Aunque la agende el cliente por el bot, el profesional sí se entera.
+        notifier.notifyEvent(integration(), AppointmentEventType.CREATED, payload("WHATSAPP", "573009998877"));
+        notifier.notifyEvent(integration(), AppointmentEventType.RESCHEDULED, payload("APP", "573009998877"));
+        notifier.notifyEvent(integration(), AppointmentEventType.CANCELLED, payload("APP", "573009998877"));
+
+        List<String> toEmployee = provider.sent.stream().filter(s -> s[1].equals("573009998877"))
+            .map(s -> s[2]).toList();
+        assertThat(toEmployee).hasSize(3);
+        assertThat(toEmployee.get(0)).contains("Carlos, tienes una cita nueva").contains("Laura Gómez (3001112233)")
+            .contains("Corte").contains("3:00");
+        assertThat(toEmployee.get(1)).contains("cambió");
+        assertThat(toEmployee.get(2)).contains("se canceló").contains("Laura Gómez");
+    }
+
+    @Test
+    void employeeIsNotRemindedRightAfterHearingAboutTheAppointment() {
+        FakeProvider provider = new FakeProvider();
+        WhatsappNotifier notifier = notifier(provider);
+
+        notifier.notifyEvent(integration(), AppointmentEventType.CREATED, payload("WHATSAPP", "573009998877"));
+        int sent = notifier.sendReminder(integration(), payload("APP", "573009998877"), LocalDate.of(2026, 12, 10));
+
+        // Solo el recordatorio del cliente: el profesional acaba de recibir "tienes una cita nueva".
+        assertThat(sent).isEqualTo(1);
+        assertThat(provider.sent).extracting(s -> s[1]).containsExactly("573009998877", "573001112233");
+    }
+
+    @Test
+    void employeeNoticesCanBeTurnedOff() {
+        FakeProvider provider = new FakeProvider();
+        CompanyIntegration ci = integration();
+        ci.setNotifyEmployee(false);
+
+        notifier(provider).notifyEvent(ci, AppointmentEventType.CREATED, payload("APP", "573009998877"));
+
+        assertThat(provider.sent).extracting(s -> s[1]).containsExactly("573001112233");
+    }
+
+    @Test
+    void reassignedAppointmentTellsBothProfessionals() {
+        FakeProvider provider = new FakeProvider();
+        AppointmentEventPayload.Person before =
+            new AppointmentEventPayload.Person(7L, "Ana Pérez", "3005554433", "573005554433");
+
+        notifier(provider).notifyEvent(integration(), AppointmentEventType.RESCHEDULED,
+            payload("APP", "573009998877"), before);
+
+        assertThat(provider.sent).extracting(s -> s[1])
+            .containsExactly("573001112233", "573005554433", "573009998877");
+        assertThat(provider.sent.get(1)[2]).contains("Ana").contains("pasó a Carlos Ruiz");
+        assertThat(provider.sent.get(2)[2]).contains("tienes una cita nueva");
+    }
+
+    @Test
     void relativeDayWording() {
         LocalDate today = LocalDate.of(2026, 12, 9);
         assertThat(WhatsappMessages.relativeDay(today, today)).isEqualTo("hoy");

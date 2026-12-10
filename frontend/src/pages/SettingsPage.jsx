@@ -448,6 +448,7 @@ export default function SettingsPage() {
                 <Toggle label="Confirmar citas nuevas al cliente" checked={prefs.notifyCreated} onChange={setPref('notifyCreated')} disabled={!prefs.enabled} />
                 <Toggle label="Avisar cambios de horario" checked={prefs.notifyRescheduled} onChange={setPref('notifyRescheduled')} disabled={!prefs.enabled} />
                 <Toggle label="Avisar cancelaciones" checked={prefs.notifyCancelled} onChange={setPref('notifyCancelled')} disabled={!prefs.enabled} />
+                <Toggle label="Avisar al profesional de sus citas" hint="Le llega al empleado cuando le agendan, le cambian o le cancelan una cita (debe tener teléfono)." checked={prefs.notifyEmployee} onChange={setPref('notifyEmployee')} disabled={!prefs.enabled} />
                 <Toggle label="Recordatorio al cliente" checked={prefs.remindClient} onChange={setPref('remindClient')} disabled={!prefs.enabled} />
                 <Toggle label="Recordatorio al profesional" hint="Le llega al empleado asignado a la cita (debe tener teléfono)." checked={prefs.remindEmployee} onChange={setPref('remindEmployee')} disabled={!prefs.enabled} />
                 <div className={`flex items-center justify-between gap-4 py-3 ${prefs.enabled ? '' : 'opacity-50'}`}>
@@ -464,7 +465,7 @@ export default function SettingsPage() {
                     ))}
                   </select>
                 </div>
-                <Toggle label="Bot de reservas" hint="Responde con menús para agendar, ver y cancelar citas por WhatsApp." checked={prefs.botEnabled} onChange={setPref('botEnabled')} />
+                <Toggle label="Bot de reservas" hint="Responde con menús para agendar, ver y cancelar citas por WhatsApp. Si escribe un empleado (con su teléfono registrado), le muestra sus citas de hoy, mañana y la semana." checked={prefs.botEnabled} onChange={setPref('botEnabled')} />
               </div>
               <div className="flex justify-end mt-4">
                 <button type="button" className="btn-primary" onClick={savePrefs} disabled={savingPrefs}>

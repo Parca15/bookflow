@@ -76,6 +76,10 @@ public class CompanyIntegration {
     @Column(name = "notify_cancelled", nullable = false)
     private boolean notifyCancelled = true;
 
+    /** Avisar al profesional cuando le agendan, le cambian o le cancelan una cita. */
+    @Column(name = "notify_employee", nullable = false)
+    private boolean notifyEmployee = true;
+
     @Column(name = "remind_client", nullable = false)
     private boolean remindClient = true;
 

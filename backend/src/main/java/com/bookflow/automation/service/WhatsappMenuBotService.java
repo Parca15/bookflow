@@ -5,6 +5,7 @@ import com.bookflow.automation.dto.ChatDtos.ChatReply;
 import com.bookflow.automation.dto.ChatDtos.ChatRequest;
 import com.bookflow.automation.dto.ChatDtos.Option;
 import com.bookflow.automation.dto.ChatDtos.OutgoingMessage;
+import com.bookflow.automation.dto.IntegrationDtos.AgendaItem;
 import com.bookflow.automation.dto.IntegrationDtos.BookedAppointment;
 import com.bookflow.automation.dto.IntegrationDtos.ClientItem;
 import com.bookflow.automation.dto.IntegrationDtos.ContextResponse;
@@ -43,6 +44,9 @@ import java.util.Set;
  * Flujo para agendar: servicio, profesional, día, hora, nombre (si es cliente
  * nuevo) y confirmación. También muestra y cancela las próximas citas.
  * El cliente puede tocar las opciones o escribir su número; "menu" vuelve al inicio.
+ *
+ * Si quien escribe es un profesional de la empresa (su teléfono está en Empleados),
+ * el menú le muestra sus propias citas de hoy, mañana o la semana.
  */
 @Service
 @RequiredArgsConstructor
@@ -53,6 +57,7 @@ public class WhatsappMenuBotService {
     static final int DAYS_AHEAD = 14;
     static final int MAX_ROWS = 10;
     static final int SLOTS_PER_PAGE = 9;
+    static final int AGENDA_DAYS = 7;
 
     private static final Locale ES = Locale.forLanguageTag("es-CO");
     private static final DateTimeFormatter DAY_TITLE = DateTimeFormatter.ofPattern("EEE d MMM", ES);
@@ -131,6 +136,7 @@ public class WhatsappMenuBotService {
         final List<OutgoingMessage> out = new ArrayList<>();
         Step next = Step.MENU;
         ContextResponse context;
+        Optional<EmployeeItem> staff;
 
         Conversation(Long companyId, String phone, String profileName, Draft draft) {
             this.companyId = companyId;
@@ -160,9 +166,25 @@ public class WhatsappMenuBotService {
             }
         }
 
+        /** El profesional de la empresa que está escribiendo, si es uno. */
+        Optional<EmployeeItem> staff() {
+            if (staff == null) {
+                staff = api.findEmployeeByPhone(companyId, phone);
+            }
+            return staff;
+        }
+
         // ---- menú
 
         void showMenu(boolean greet) {
+            if (staff().isPresent()) {
+                showStaffMenu(greet);
+                return;
+            }
+            showClientMenu(greet);
+        }
+
+        void showClientMenu(boolean greet) {
             reset(draft);
             String hello = greet
                 ? "¡Hola" + (profileName.isBlank() ? "" : " " + firstWord(profileName)) + "! Bienvenido a "
@@ -181,12 +203,54 @@ public class WhatsappMenuBotService {
                 showMenu(true);
                 return;
             }
+            if (choice.startsWith("s:") && staff().isPresent()) {
+                onStaffMenu(choice);
+                return;
+            }
             switch (choice) {
                 case "m:book" -> askService();
                 case "m:list" -> showMyAppointments();
                 case "m:cancel" -> askCancel();
                 default -> showMenu(false);
             }
+        }
+
+        // ---- profesionales
+
+        void showStaffMenu(boolean greet) {
+            reset(draft);
+            String hello = greet
+                ? "¡Hola " + firstWord(staff().get().name()) + "! 👋 ¿Qué citas quieres ver?"
+                : "¿Qué más quieres ver?";
+            buttons(hello, List.of(
+                new Option("s:today", "Mis citas de hoy"),
+                new Option("s:tomorrow", "Mis citas de mañana"),
+                new Option("s:week", "Próximos " + AGENDA_DAYS + " días"),
+                new Option("s:client", "Agendar como cliente")
+            ));
+            next = Step.MENU;
+        }
+
+        void onStaffMenu(String choice) {
+            LocalDate today = LocalDate.now(properties.zoneId());
+            switch (choice) {
+                case "s:today" -> showAgenda(today, today, "hoy");
+                case "s:tomorrow" -> showAgenda(today.plusDays(1), today.plusDays(1), "mañana");
+                case "s:week" -> showAgenda(today, today.plusDays(AGENDA_DAYS - 1),
+                    "los próximos " + AGENDA_DAYS + " días");
+                case "s:client" -> showClientMenu(false);
+                default -> showStaffMenu(false);
+            }
+        }
+
+        void showAgenda(LocalDate from, LocalDate to, String label) {
+            List<AgendaItem> items = api.employeeAgenda(companyId, staff().get().id(), from, to);
+            if (items.isEmpty()) {
+                text("No tienes citas programadas para " + label + ".");
+            } else {
+                text(agendaText(items, from.equals(to), label));
+            }
+            showStaffMenu(false);
         }
 
         // ---- agendar
@@ -560,6 +624,37 @@ public class WhatsappMenuBotService {
             + how
             + "\nCuando lo pagues, envíanos el comprobante por este chat."
             + deadline;
+    }
+
+    /** Agenda del profesional: una línea por cita, agrupada por día si abarca varios. */
+    static String agendaText(List<AgendaItem> items, boolean singleDay, String label) {
+        StringBuilder sb = new StringBuilder("📋 Tus citas de ").append(label);
+        if (singleDay) {
+            sb.append(" (").append(DAY_LONG.format(items.get(0).date())).append(")");
+        }
+        sb.append(": ").append(items.size()).append(items.size() == 1 ? " cita" : " citas");
+        LocalDate day = null;
+        for (AgendaItem a : items) {
+            if (!singleDay && !a.date().equals(day)) {
+                day = a.date();
+                sb.append("\n\n*").append(capitalize(DAY_LONG.format(day))).append("*");
+            } else if (singleDay && day == null) {
+                day = a.date();
+                sb.append("\n");
+            }
+            sb.append("\n• ").append(hour(a.startTime()));
+            if (a.endTime() != null) {
+                sb.append(" a ").append(hour(a.endTime()));
+            }
+            sb.append(" · ").append(a.clientName());
+            if (a.clientPhone() != null && !a.clientPhone().isBlank()) {
+                sb.append(" (").append(a.clientPhone().trim()).append(")");
+            }
+            if (a.services() != null && !a.services().isEmpty()) {
+                sb.append("\n   ✂️ ").append(String.join(", ", a.services()));
+            }
+        }
+        return sb.toString();
     }
 
     /** Si hay varios profesionales libres a la misma hora, muestra la hora una sola vez. */
