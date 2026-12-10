@@ -7,8 +7,10 @@ import com.bookflow.automation.dto.AppointmentEventPayload;
 import com.bookflow.automation.entity.CompanyIntegration;
 import com.bookflow.automation.event.AppointmentChangedEvent;
 import com.bookflow.automation.event.AppointmentEventType;
+import com.bookflow.automation.repository.AppointmentRatingRepository;
 import com.bookflow.automation.repository.AutomationAppointmentRepository;
 import com.bookflow.automation.repository.CompanyIntegrationRepository;
+import com.bookflow.automation.whatsapp.WhatsappMessages;
 import com.bookflow.automation.whatsapp.WhatsappNotifier;
 import com.bookflow.automation.whatsapp.WhatsappProperties;
 import com.bookflow.employee.repository.EmployeeRepository;
@@ -37,6 +39,8 @@ public class AppointmentNotificationService {
     private final CompanyIntegrationRepository integrationRepository;
     private final AppointmentPayloadFactory payloadFactory;
     private final EmployeeRepository employeeRepository;
+    private final WhatsappMenuBotService menuBot;
+    private final AppointmentRatingRepository ratingRepository;
     private final WebhookSender webhookSender;
     private final WhatsappNotifier whatsappNotifier;
     private final AutomationProperties properties;
@@ -64,7 +68,26 @@ public class AppointmentNotificationService {
                 webhookSender.send(p.payload());
             }
             whatsappNotifier.notifyEvent(p.integration(), event.type(), p.payload(), p.previousEmployee());
+            if (event.type() == AppointmentEventType.COMPLETED) {
+                askForRating(p);
+            }
         });
+    }
+
+    /** Al completarse la cita, el bot le pide al cliente una calificación de 1 a 5. */
+    private void askForRating(Prepared p) {
+        CompanyIntegration integration = p.integration();
+        AppointmentEventPayload.Appointment a = p.payload().appointment();
+        String phone = a.client().whatsapp();
+        if (!integration.directWhatsappActive() || !integration.isAskRating() || !integration.isBotEnabled()
+            || phone == null || ratingRepository.existsByAppointmentId(a.id())) {
+            return;
+        }
+        Boolean waiting = transactionTemplate.execute(status ->
+            menuBot.expectRating(p.payload().company().id(), phone, a.id()));
+        if (Boolean.TRUE.equals(waiting)) {
+            whatsappNotifier.send(integration, phone, WhatsappMessages.ratingRequest(p.payload()));
+        }
     }
 
     /**

@@ -21,6 +21,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
+import RatingsCard from '../components/RatingsCard'
 import { downloadPdf } from '../utils/pdf'
 import {
   MONTHS,
@@ -445,6 +446,8 @@ export default function ReportsPage() {
           <p>BookFlow · Sistema de Gestión</p>
         </div>
       </div>
+
+      <RatingsCard />
     </div>
   )
 }

@@ -12,7 +12,7 @@ import { shiftDate } from '../reportHelpers'
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('html2pdf.js', () => ({ default: vi.fn() }))
-vi.mock('../../services/reportService', () => ({ reportService: { getDaily: vi.fn(), getMonthly: vi.fn() } }))
+vi.mock('../../services/reportService', () => ({ reportService: { getDaily: vi.fn(), getMonthly: vi.fn(), getRatings: vi.fn(() => Promise.resolve({ data: { average: 0, count: 0, byEmployee: [], recent: [] } })) } }))
 vi.mock('../../services/companyService', () => ({ companyService: { getById: vi.fn() } }))
 
 const user = { companyId: 3 }

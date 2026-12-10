@@ -45,6 +45,19 @@ public final class IntegrationDtos {
     ) {
     }
 
+    /** Lo que hace falta para mover una cita: sus servicios, duración y profesional. */
+    public record MoveInfo(
+        Long id,
+        List<Long> catalogIds,
+        int durationMinutes,
+        Long employeeId,
+        String employeeName,
+        LocalDate date,
+        LocalTime startTime,
+        List<String> services
+    ) {
+    }
+
     /** Cita en la agenda de un profesional, para mostrársela por WhatsApp. */
     public record AgendaItem(
         Long id,

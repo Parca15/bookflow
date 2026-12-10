@@ -8,8 +8,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Citas que el propio cliente canceló desde el bot (o desde n8n). El bot ya le confirmó
- * la cancelación en el chat, así que el aviso automático de "tu cita fue cancelada" sobra.
+ * Citas que el propio cliente canceló o movió desde el bot (o desde n8n). El bot ya se lo
+ * confirmó en el chat, así que el aviso automático de "tu cita fue cancelada/cambió" sobra.
  * También guarda las citas que se cancelaron solas por no pagar el abono, para que el aviso
  * le explique al cliente el motivo.
  * Vive en memoria: el aviso sale segundos después de cancelar, en la misma instancia.
