@@ -33,6 +33,11 @@ public class PaymentMapper {
             payment.getNotes()
         );
 
+        response.setVoided(payment.isVoided());
+        response.setVoidedAt(payment.getVoidedAt());
+        response.setVoidedBy(payment.getVoidedBy());
+        response.setVoidReason(payment.getVoidReason());
+
         return response;
     }
 }

@@ -32,6 +32,7 @@ public interface PaymentRepository
         FROM Payment p
         WHERE p.appointment.id = :appointmentId
         AND p.appointment.status <> com.bookflow.appointment.entity.AppointmentStatus.CANCELLED
+        AND p.voidedAt IS NULL
     """)
     BigDecimal calculateTotalByAppointmentId(
         @Param("appointmentId") Long appointmentId
@@ -47,6 +48,7 @@ public interface PaymentRepository
         FROM Payment p
         WHERE p.appointment.id IN :appointmentIds
         AND p.appointment.status <> com.bookflow.appointment.entity.AppointmentStatus.CANCELLED
+        AND p.voidedAt IS NULL
         GROUP BY p.appointment.id
     """)
     List<Object[]> sumAmountsByAppointmentIds(
@@ -63,6 +65,7 @@ public interface PaymentRepository
         AND p.paymentDate >= :start
         AND p.paymentDate < :end
         AND p.appointment.status <> com.bookflow.appointment.entity.AppointmentStatus.CANCELLED
+        AND p.voidedAt IS NULL
     """)
     List<Payment> findAllByCompanyIdAndPaymentDateBetween(
         @Param("companyId") Long companyId,
@@ -76,6 +79,7 @@ public interface PaymentRepository
         WHERE p.cashRegister.id = :cashRegisterId
         AND p.paymentMethod = :paymentMethod
         AND p.appointment.status <> com.bookflow.appointment.entity.AppointmentStatus.CANCELLED
+        AND p.voidedAt IS NULL
     """)
     BigDecimal sumAmountByCashRegisterAndMethod(
         @Param("cashRegisterId") Long cashRegisterId,
@@ -87,6 +91,7 @@ public interface PaymentRepository
         FROM Payment p
         WHERE p.cashRegister.id = :cashRegisterId
         AND p.appointment.status <> com.bookflow.appointment.entity.AppointmentStatus.CANCELLED
+        AND p.voidedAt IS NULL
     """)
     BigDecimal sumAmountByCashRegister(
         @Param("cashRegisterId") Long cashRegisterId
@@ -97,6 +102,7 @@ public interface PaymentRepository
         FROM Payment p
         WHERE p.cashRegister.id = :cashRegisterId
         AND p.appointment.status <> com.bookflow.appointment.entity.AppointmentStatus.CANCELLED
+        AND p.voidedAt IS NULL
         GROUP BY p.paymentMethod
     """)
     List<Object[]> sumAmountsByMethodForCashRegister(
@@ -109,6 +115,7 @@ public interface PaymentRepository
         FROM Payment p
         WHERE p.cashRegister.id IN :cashRegisterIds
         AND p.appointment.status <> com.bookflow.appointment.entity.AppointmentStatus.CANCELLED
+        AND p.voidedAt IS NULL
         GROUP BY p.cashRegister.id, p.paymentMethod
     """)
     List<Object[]> sumAmountsByMethodForCashRegisters(

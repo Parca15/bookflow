@@ -11,7 +11,7 @@ vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() 
 const appointmentService = { complete: vi.fn(), cancel: vi.fn() }
 const selectedDate = new Date(2026, 11, 9)
 const scheduled = {
-  id: 1, clientId: 7, status: 'SCHEDULED', startTime: '09:00:00', totalPrice: 50000,
+  id: 1, clientId: 7, status: 'SCHEDULED', appointmentDate: '2026-12-09', startTime: '09:00:00', totalPrice: 50000,
   services: [{ catalogName: 'Corte' }, { catalogName: 'Barba' }],
 }
 
@@ -140,10 +140,21 @@ describe('DayPanel', () => {
     expect(screen.getByRole('button', { name: /Cancelar/ })).toBeInTheDocument()
   })
 
-  it('warns that cancelling a paid appointment voids its payments', async () => {
-    const user = userEvent.setup()
-    renderPanel({ selectedDayApts: [{ ...scheduled, status: 'COMPLETED' }], paidAppointments: new Set([1]) })
-    await user.click(screen.getByRole('button', { name: /Cancelar/ }))
-    expect(screen.getByText(/Los pagos de esta cita se anularán/)).toBeInTheDocument()
+  it('does not offer Completar before the appointment starts', () => {
+    renderPanel({ selectedDayApts: [{ ...scheduled, appointmentDate: '2999-01-01' }] })
+    expect(screen.queryByRole('button', { name: /Completar/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Cancelar/ })).toBeInTheDocument()
+  })
+
+  it('does not offer Cancelar once there is a payment or a deposit', () => {
+    renderPanel({
+      selectedDayApts: [
+        { ...scheduled, id: 1, totalPaid: 10000 },
+        { ...scheduled, id: 2, status: 'COMPLETED' },
+      ],
+      paidAppointments: new Set([2]),
+    })
+    expect(screen.queryByRole('button', { name: /Cancelar/ })).not.toBeInTheDocument()
+    expect(screen.getAllByText('Tiene pagos o abonos: ya no se puede cancelar.')).toHaveLength(2)
   })
 })

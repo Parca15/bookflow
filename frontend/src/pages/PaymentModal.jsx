@@ -4,6 +4,9 @@ import { fmt, methodLabels, PAYABLE } from './calendarHelpers'
 import { formatNumberWithDots, parseFormattedNumber } from '../utils/format'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
+import { useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import PromptModal from '../components/PromptModal'
 
 const METHOD_ICONS = {
   CASH: Banknote,
@@ -14,9 +17,13 @@ const METHOD_ICONS = {
 
 export default function PaymentModal({
   isOpen, onClose, appointment, clientMap, payments, totalPaid, balance,
-  paymentForm, setPaymentForm, onPayment, saving, cashOpen, isPayFull, onOpenInvoice
+  paymentForm, setPaymentForm, onPayment, saving, cashOpen, isPayFull, onOpenInvoice, onVoidPayment
 }) {
   const navigate = useNavigate()
+  const user = useAuth()?.user
+  // Solo administradores pueden anular pagos
+  const canVoid = !!onVoidPayment && ['ADMIN', 'SUPER_ADMIN'].includes(user?.role)
+  const [voiding, setVoiding] = useState(null)
   if (!isOpen || !appointment) return null
 
   const enteredAmount = Number(parseFormattedNumber(paymentForm.amount)) || 0
@@ -38,6 +45,7 @@ export default function PaymentModal({
   }
 
   return (
+    <>
     <Modal
       isOpen={isOpen}
       onClose={onClose}
@@ -180,17 +188,43 @@ export default function PaymentModal({
             <p className="text-apple-secondary text-sm">Sin pagos registrados aún.</p>
           )}
           {payments.map((p) => (
-            <div key={p.id} className="flex items-center justify-between bg-stone-100 rounded-xl px-3 py-2.5">
-              <div>
-                <p className="text-sm font-medium">{methodLabels[p.paymentMethod]}</p>
+            <div key={p.id} className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 ${p.voided ? 'bg-stone-100/60 opacity-70' : 'bg-stone-100'}`}>
+              <div className="min-w-0">
+                <p className="text-sm font-medium">
+                  {methodLabels[p.paymentMethod]}
+                  {p.voided && <span className="ml-2 text-xs font-medium text-red-600">Anulado</span>}
+                </p>
                 <p className="text-xs text-apple-secondary">
                   {String(p.paymentDate).replace('T', ' ').slice(0, 16)}{p.notes ? ` · ${p.notes}` : ''}
                 </p>
+                {p.voided && p.voidReason && (
+                  <p className="text-xs text-apple-secondary italic truncate">Motivo: {p.voidReason}</p>
+                )}
               </div>
-              <span className="font-bold text-emerald-600">{fmt(p.amount)}</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className={`font-bold ${p.voided ? 'line-through text-apple-secondary' : 'text-emerald-600'}`}>{fmt(p.amount)}</span>
+                {canVoid && !p.voided && (
+                  <button
+                    type="button"
+                    onClick={() => setVoiding(p)}
+                    className="text-xs font-medium text-red-600 hover:underline"
+                  >
+                    Anular
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>
     </Modal>
+    <PromptModal
+      isOpen={!!voiding}
+      onClose={() => setVoiding(null)}
+      onConfirm={(reason) => { const p = voiding; setVoiding(null); onVoidPayment(p, reason) }}
+      title={voiding ? `Anular pago de ${fmt(voiding.amount)}` : 'Anular pago'}
+      label="Motivo (queda registrado)"
+      placeholder="Ej: se le devolvió el dinero al cliente"
+    />
+    </>
   )
 }

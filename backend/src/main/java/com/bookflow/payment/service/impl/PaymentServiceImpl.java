@@ -3,6 +3,7 @@ package com.bookflow.payment.service.impl;
 import com.bookflow.appointment.entity.Appointment;
 import com.bookflow.appointment.entity.AppointmentStatus;
 import com.bookflow.appointment.repository.AppointmentRepository;
+import com.bookflow.appointment.service.support.AppointmentTiming;
 import com.bookflow.cash.entity.CashRegister;
 import com.bookflow.cash.entity.CashRegisterStatus;
 import com.bookflow.cash.repository.CashRegisterRepository;
@@ -126,7 +127,80 @@ public class PaymentServiceImpl
         payment =
             paymentRepository.save(payment);
 
+        // Pagada por completo y con la hora de inicio ya cumplida: la cita queda
+        // completada sin tener que pulsar "Completar". Si se paga por adelantado,
+        // sigue programada (y recibe sus recordatorios) hasta su hora.
+        if (
+            appointment.getStatus() == AppointmentStatus.SCHEDULED
+                && newTotal.compareTo(totalAfterCoupon) >= 0
+                && AppointmentTiming.hasStarted(appointment, LocalDateTime.now())
+        ) {
+            appointment.setStatus(AppointmentStatus.COMPLETED);
+        }
+
         return paymentMapper.toResponse(payment);
+    }
+
+    @Override
+    public PaymentResponse voidPayment(
+        Long companyId,
+        Long paymentId,
+        String reason,
+        String voidedBy
+    ) {
+
+        Payment payment = paymentRepository
+            .findByIdAndAppointmentCompanyId(paymentId, companyId)
+            .orElseThrow(() ->
+                new ResourceNotFoundException(
+                    "No se encontró el pago con id: " + paymentId
+                )
+            );
+
+        if (payment.isVoided()) {
+            throw new IllegalArgumentException("Ese pago ya está anulado.");
+        }
+
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Escribe el motivo de la anulación.");
+        }
+
+        // Solo con la caja de ese pago abierta: una caja cerrada ya cuadró su dinero.
+        // Para devolver dinero de días anteriores se registra un gasto.
+        CashRegister cashRegister = payment.getCashRegister();
+        if (cashRegister == null || cashRegister.getStatus() != CashRegisterStatus.OPEN) {
+            throw new IllegalArgumentException(
+                "La caja de ese pago ya se cerró. Para devolver ese dinero registra un gasto."
+            );
+        }
+
+        payment.setVoidedAt(LocalDateTime.now());
+        payment.setVoidedBy(voidedBy);
+        payment.setVoidReason(reason.trim());
+        payment = paymentRepository.save(payment);
+
+        // Si la cita estaba completada y ahora queda saldo, vuelve a programada:
+        // se puede cobrar de nuevo o, si ya no tiene pagos, cancelar.
+        Appointment appointment = payment.getAppointment();
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
+            BigDecimal paid = paymentRepository.calculateTotalByAppointmentId(appointment.getId());
+            if (paid == null || paid.compareTo(totalAfterCoupon(appointment)) < 0) {
+                appointment.setStatus(AppointmentStatus.SCHEDULED);
+            }
+        }
+
+        return paymentMapper.toResponse(payment);
+    }
+
+    private static BigDecimal totalAfterCoupon(Appointment appointment) {
+        BigDecimal total = appointment.getServices().stream()
+            .map(item -> item.getPrice())
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal discount = appointment.getCouponDiscountAmount() != null
+            ? appointment.getCouponDiscountAmount()
+            : BigDecimal.ZERO;
+        BigDecimal result = total.subtract(discount);
+        return result.signum() < 0 ? BigDecimal.ZERO : result;
     }
 
     @Override

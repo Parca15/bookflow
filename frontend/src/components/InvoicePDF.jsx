@@ -2,7 +2,9 @@ import { downloadPdf } from '../utils/pdf'
 import { X, Download, Ticket } from 'lucide-react'
 import { fmt, methodLabels, clientName, serviceName, formatTime } from '../utils/format'
 
-export default function InvoicePDF({ appointment, client, company, services, payments, totalPaid, balance, onClose }) {
+export default function InvoicePDF({ appointment, client, company, services, payments: allPayments, totalPaid, balance, onClose }) {
+  // Los pagos anulados no van en la factura
+  const payments = (allPayments || []).filter((p) => !p.voided)
   const subtotal = services.reduce((acc, s) => acc + (parseFloat(s.price) || 0), 0)
   const couponCode = appointment.couponCode || null
   const couponDiscount = parseFloat(appointment.couponDiscountAmount) || 0

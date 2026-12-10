@@ -72,6 +72,11 @@ public class UnpaidDepositCanceller {
         if (paid != null && paid.compareTo(required) >= 0) {
             return false;
         }
+        // Pagó una parte del abono: con dinero recibido la cita ya no se cancela.
+        if (paid != null && paid.signum() > 0) {
+            log.info("Cita {}: abono incompleto pero con dinero recibido, no se cancela", appointmentId);
+            return false;
+        }
 
         cancellations.markUnpaidDeposit(appointmentId);
         appointmentService.cancel(appointment.getCompany().getId(), appointmentId);
