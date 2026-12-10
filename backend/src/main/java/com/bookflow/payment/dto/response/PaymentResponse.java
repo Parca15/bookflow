@@ -20,4 +20,8 @@ public class PaymentResponse {
     private PaymentMethod paymentMethod;
 
     private String notes;
+    private boolean voided;
+    private LocalDateTime voidedAt;
+    private String voidedBy;
+    private String voidReason;
 }

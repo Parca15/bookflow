@@ -57,4 +57,18 @@ public class Payment {
 
     @Column(columnDefinition = "TEXT")
     private String notes;
+
+    /** Si no es null, el pago fue anulado y no cuenta en caja ni reportes. */
+    @Column(name = "voided_at")
+    private LocalDateTime voidedAt;
+
+    @Column(name = "voided_by", length = 150)
+    private String voidedBy;
+
+    @Column(name = "void_reason", columnDefinition = "TEXT")
+    private String voidReason;
+
+    public boolean isVoided() {
+        return voidedAt != null;
+    }
 }

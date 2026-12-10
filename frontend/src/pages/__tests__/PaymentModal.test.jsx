@@ -5,8 +5,10 @@ import userEvent from '@testing-library/user-event'
 import { Route } from 'react-router-dom'
 import PaymentModal from '../PaymentModal'
 import { renderWithProviders } from '../../test/renderWithProviders'
+import { useAuth } from '../../context/AuthContext'
 
 vi.mock('react-hot-toast', () => ({ default: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn(() => ({ user: { role: 'RECEPTIONIST' } })) }))
 
 const appointment = { id: 42, clientId: 7, status: 'SCHEDULED', totalPrice: 100000 }
 const clientMap = { 7: 'Laura Gómez' }
@@ -149,5 +151,31 @@ describe('PaymentModal', () => {
 
     expect(onClose).toHaveBeenCalled()
     expect(onOpenInvoice).toHaveBeenCalledWith(appointment)
+  })
+})
+
+describe('PaymentModal: anular pagos', () => {
+  const paid = { id: 5, amount: 30000, paymentMethod: 'CASH', paymentDate: '2026-12-10T10:00:00' }
+  const voided = { id: 6, amount: 20000, paymentMethod: 'CARD', paymentDate: '2026-12-10T11:00:00', voided: true, voidReason: 'Devolución' }
+
+  it('solo un administrador ve "Anular" y debe escribir el motivo', async () => {
+    useAuth.mockReturnValue({ user: { role: 'ADMIN', companyId: 3 } })
+    const user = userEvent.setup()
+    const onVoidPayment = vi.fn()
+    renderModal({ payments: [paid, voided], onVoidPayment })
+    expect(screen.getByText('Anulado')).toBeInTheDocument()
+    expect(screen.getByText('Motivo: Devolución')).toBeInTheDocument()
+    const buttons = screen.getAllByRole('button', { name: 'Anular' })
+    expect(buttons).toHaveLength(1)
+    await user.click(buttons[0])
+    await user.type(screen.getByRole('textbox', { name: /Motivo/ }), 'Se devolvió el dinero')
+    await user.click(screen.getByRole('button', { name: /Confirmar|Aceptar|Guardar/ }))
+    expect(onVoidPayment).toHaveBeenCalledWith(paid, 'Se devolvió el dinero')
+  })
+
+  it('una recepcionista no ve "Anular"', () => {
+    useAuth.mockReturnValue({ user: { role: 'RECEPTIONIST' } })
+    renderModal({ payments: [paid], onVoidPayment: vi.fn() })
+    expect(screen.queryByRole('button', { name: 'Anular' })).not.toBeInTheDocument()
   })
 })

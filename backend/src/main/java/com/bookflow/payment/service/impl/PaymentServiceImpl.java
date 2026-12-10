@@ -142,6 +142,68 @@ public class PaymentServiceImpl
     }
 
     @Override
+    public PaymentResponse voidPayment(
+        Long companyId,
+        Long paymentId,
+        String reason,
+        String voidedBy
+    ) {
+
+        Payment payment = paymentRepository
+            .findByIdAndAppointmentCompanyId(paymentId, companyId)
+            .orElseThrow(() ->
+                new ResourceNotFoundException(
+                    "No se encontró el pago con id: " + paymentId
+                )
+            );
+
+        if (payment.isVoided()) {
+            throw new IllegalArgumentException("Ese pago ya está anulado.");
+        }
+
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Escribe el motivo de la anulación.");
+        }
+
+        // Solo con la caja de ese pago abierta: una caja cerrada ya cuadró su dinero.
+        // Para devolver dinero de días anteriores se registra un gasto.
+        CashRegister cashRegister = payment.getCashRegister();
+        if (cashRegister == null || cashRegister.getStatus() != CashRegisterStatus.OPEN) {
+            throw new IllegalArgumentException(
+                "La caja de ese pago ya se cerró. Para devolver ese dinero registra un gasto."
+            );
+        }
+
+        payment.setVoidedAt(LocalDateTime.now());
+        payment.setVoidedBy(voidedBy);
+        payment.setVoidReason(reason.trim());
+        payment = paymentRepository.save(payment);
+
+        // Si la cita estaba completada y ahora queda saldo, vuelve a programada:
+        // se puede cobrar de nuevo o, si ya no tiene pagos, cancelar.
+        Appointment appointment = payment.getAppointment();
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
+            BigDecimal paid = paymentRepository.calculateTotalByAppointmentId(appointment.getId());
+            if (paid == null || paid.compareTo(totalAfterCoupon(appointment)) < 0) {
+                appointment.setStatus(AppointmentStatus.SCHEDULED);
+            }
+        }
+
+        return paymentMapper.toResponse(payment);
+    }
+
+    private static BigDecimal totalAfterCoupon(Appointment appointment) {
+        BigDecimal total = appointment.getServices().stream()
+            .map(item -> item.getPrice())
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal discount = appointment.getCouponDiscountAmount() != null
+            ? appointment.getCouponDiscountAmount()
+            : BigDecimal.ZERO;
+        BigDecimal result = total.subtract(discount);
+        return result.signum() < 0 ? BigDecimal.ZERO : result;
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public PaymentResponse findById(
         Long companyId,

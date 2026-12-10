@@ -297,6 +297,30 @@ export default function CalendarPage() {
     } finally { setSavingPayment(false) }
   }
 
+  const handleVoidPayment = async (payment, reason) => {
+    if (!selectedAppointment) return
+    const aptId = selectedAppointment.id
+    try {
+      await paymentService.voidPayment(user.companyId, payment.id, reason)
+      toast.success('Pago anulado')
+      const [listRes, totalRes, balanceRes] = await Promise.all([
+        paymentService.getByAppointment(user.companyId, aptId),
+        paymentService.getTotalPaid(user.companyId, aptId),
+        paymentService.getBalance(user.companyId, aptId),
+      ])
+      setPayments(listRes.data || []); setTotalPaid(totalRes.data ?? 0); setBalance(balanceRes.data ?? 0)
+      if ((balanceRes.data ?? 0) > 0) {
+        setPaidAppointments((prev) => { const next = new Set(prev); next.delete(aptId); return next })
+      }
+      loadAppointments()
+      cashService.getOpen(user.companyId).then((r) => setCashOpen(r.data)).catch(() => {})
+      queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
+      queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'No se pudo anular el pago')
+    }
+  }
+
   const handleStatusChange = async (apt, action) => {
     try {
       await action(user.companyId, apt.id)
@@ -304,7 +328,7 @@ export default function CalendarPage() {
       loadAppointments()
       queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
       queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
-    } catch (e) { toast.error('Error al actualizar estado') }
+    } catch (e) { toast.error(e.response?.data?.message || 'Error al actualizar estado') }
   }
 
   const openInvoiceModal = async (apt) => {
@@ -344,7 +368,7 @@ export default function CalendarPage() {
 
       <CreateAppointmentModal isOpen={showCreateForm} onClose={() => setShowCreateForm(false)} createForm={createForm} setCreateForm={setCreateForm} clients={clients} employees={employees} catalog={catalog} selectedServices={selectedServices} totalPrice={totalPrice} totalMinutes={totalMinutes} requiredDeposit={requiredDeposit} onSave={handleCreate} saving={savingCreate} onToggleService={toggleService} />
 
-      <PaymentModal isOpen={showPaymentModal} onClose={() => setShowPaymentModal(false)} appointment={selectedAppointment} clientMap={clientMap} payments={payments} totalPaid={totalPaid} balance={balance} paymentForm={paymentForm} setPaymentForm={setPaymentForm} onPayment={handlePayment} saving={savingPayment} cashOpen={cashOpen} isPayFull={isPayFull} onOpenInvoice={openInvoiceModal} />
+      <PaymentModal isOpen={showPaymentModal} onClose={() => setShowPaymentModal(false)} appointment={selectedAppointment} clientMap={clientMap} payments={payments} totalPaid={totalPaid} balance={balance} paymentForm={paymentForm} setPaymentForm={setPaymentForm} onPayment={handlePayment} saving={savingPayment} cashOpen={cashOpen} isPayFull={isPayFull} onOpenInvoice={openInvoiceModal} onVoidPayment={handleVoidPayment} />
 
       <CouponModal isOpen={showCouponModal} onClose={() => setShowCouponModal(false)} appointment={selectedAppointment} onApplyCoupon={handleApplyCoupon} onRemoveCoupon={handleRemoveCoupon} saving={savingCoupon} />
 
