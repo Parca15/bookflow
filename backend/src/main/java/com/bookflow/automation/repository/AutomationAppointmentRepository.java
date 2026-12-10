@@ -59,6 +59,25 @@ public interface AutomationAppointmentRepository extends Repository<Appointment,
         @Param("from") LocalDate from
     );
 
+    @Query("""
+        SELECT DISTINCT a FROM Appointment a
+        JOIN FETCH a.client
+        LEFT JOIN FETCH a.services s
+        LEFT JOIN FETCH s.catalog
+        WHERE a.company.id = :companyId
+          AND a.employee.id = :employeeId
+          AND a.status = :status
+          AND a.appointmentDate BETWEEN :from AND :to
+        ORDER BY a.appointmentDate, a.startTime
+        """)
+    List<Appointment> findAgendaByEmployee(
+        @Param("companyId") Long companyId,
+        @Param("employeeId") Long employeeId,
+        @Param("status") AppointmentStatus status,
+        @Param("from") LocalDate from,
+        @Param("to") LocalDate to
+    );
+
     @Modifying
     @Query("UPDATE Appointment a SET a.reminderSentAt = :sentAt WHERE a.id = :id")
     int markReminderSent(@Param("id") Long id, @Param("sentAt") LocalDateTime sentAt);

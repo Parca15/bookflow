@@ -31,6 +31,18 @@ public final class IntegrationDtos {
     public record ServiceItem(Long id, String name, BigDecimal price, Integer durationMinutes) {
     }
 
+    /** Cita en la agenda de un profesional, para mostrársela por WhatsApp. */
+    public record AgendaItem(
+        Long id,
+        LocalDate date,
+        LocalTime startTime,
+        LocalTime endTime,
+        String clientName,
+        String clientPhone,
+        List<String> services
+    ) {
+    }
+
     public record EmployeeItem(Long id, String name, String position) {
     }
 

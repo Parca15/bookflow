@@ -64,7 +64,7 @@ public class AppointmentEntityListener {
             !Objects.equals(appointment.getLoadedDate(), appointment.getAppointmentDate())
                 || !Objects.equals(appointment.getLoadedStartTime(), appointment.getStartTime());
 
-        if (moved && current == AppointmentStatus.SCHEDULED) {
+        if ((moved || reassigned(appointment)) && current == AppointmentStatus.SCHEDULED) {
             return AppointmentEventType.RESCHEDULED;
         }
 
@@ -80,14 +80,27 @@ public class AppointmentEntityListener {
             new AppointmentChangedEvent(
                 appointment.getId(),
                 appointment.getCompany().getId(),
-                type
+                type,
+                type == AppointmentEventType.RESCHEDULED && reassigned(appointment)
+                    ? appointment.getLoadedEmployeeId() : null
             )
         );
+    }
+
+    /** La cita pasó a otro profesional. */
+    static boolean reassigned(Appointment appointment) {
+        return appointment.getLoadedEmployeeId() != null
+            && !Objects.equals(appointment.getLoadedEmployeeId(), employeeId(appointment));
+    }
+
+    private static Long employeeId(Appointment appointment) {
+        return appointment.getEmployee() == null ? null : appointment.getEmployee().getId();
     }
 
     private static void snapshot(Appointment appointment) {
         appointment.setLoadedStatus(appointment.getStatus());
         appointment.setLoadedDate(appointment.getAppointmentDate());
         appointment.setLoadedStartTime(appointment.getStartTime());
+        appointment.setLoadedEmployeeId(employeeId(appointment));
     }
 }
