@@ -437,10 +437,14 @@
 
 /* Entrada de páginas y modales (antes con la librería motion, ahora solo CSS) */
 @layer utilities {
-  .page-enter { animation: pageEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  /* "backwards" y no "both": al terminar, la página no debe conservar ningún
+     transform. Un transform (aunque sea identidad) convierte al contenedor en la
+     referencia de los elementos position:fixed, y los modales quedaban recortados
+     dentro de la página en vez de cubrir toda la pantalla. */
+  .page-enter { animation: pageEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
   .modal-backdrop-enter { animation: springFade 0.2s ease both; }
-  .modal-enter { animation: modalEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
-  .stagger-in { animation: staggerIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .modal-enter { animation: modalEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+  .stagger-in { animation: staggerIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 }
 @keyframes pageEnter {
   0% { opacity: 0; transform: translateY(10px); }
