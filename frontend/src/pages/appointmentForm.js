@@ -13,6 +13,18 @@ export function toggleId(ids, id) {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
 }
 
+// ¿El empleado hace todos esos servicios? Sin servicios marcados hace todos.
+export function employeeOffers(employee, serviceIds) {
+  const own = employee?.serviceIds || []
+  if (own.length === 0) return true
+  return serviceIds.every((id) => own.includes(id))
+}
+
+// Empleados que hacen todos los servicios elegidos
+export function employeesForServices(employees, serviceIds) {
+  return employees.filter((e) => employeeOffers(e, serviceIds))
+}
+
 // Abono que exige un servicio del catálogo (0 si no exige)
 export function serviceDeposit(service) {
   return service?.depositRequired ? parseFloat(service.depositAmount) || 0 : 0

@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 public class CreateEmployeeRequest {
 
@@ -25,4 +27,7 @@ public class CreateEmployeeRequest {
     @NotBlank
     @Size(max = 100)
     private String position;
+
+    /** Servicios que ofrece. Vacío o sin enviar = todos. */
+    private List<Long> serviceIds;
 }

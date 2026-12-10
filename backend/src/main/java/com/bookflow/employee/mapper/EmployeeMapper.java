@@ -14,14 +14,20 @@ public interface EmployeeMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "company", ignore = true)
     @Mapping(target = "status", constant = "ACTIVE")
+    @Mapping(target = "services", ignore = true)
     Employee toEntity(CreateEmployeeRequest request);
 
     @Mapping(target = "companyId", source = "company.id")
+    @Mapping(
+        target = "serviceIds",
+        expression = "java(employee.getServiceIds().stream().sorted().toList())"
+    )
     EmployeeResponse toResponse(Employee employee);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "company", ignore = true)
     @Mapping(target = "status", ignore = true)
+    @Mapping(target = "services", ignore = true)
     void updateEntity(
         UpdateEmployeeRequest request,
         @MappingTarget Employee employee

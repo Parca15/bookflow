@@ -53,7 +53,12 @@ public final class IntegrationDtos {
     ) {
     }
 
-    public record EmployeeItem(Long id, String name, String position) {
+    /** serviceIds vacío = hace todos los servicios. */
+    public record EmployeeItem(Long id, String name, String position, List<Long> serviceIds) {
+
+        public boolean offers(Long catalogId) {
+            return serviceIds == null || serviceIds.isEmpty() || serviceIds.contains(catalogId);
+        }
     }
 
     public record Slot(Long employeeId, String employeeName, LocalTime startTime, LocalTime endTime) {

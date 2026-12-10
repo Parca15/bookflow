@@ -13,12 +13,16 @@ import {
   CalendarClock,
   Search,
   X,
+  CheckSquare,
+  Square,
+  Scissors,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import useConfirm from '../hooks/useConfirm'
 import { matchesSearch } from '../utils/format'
+import { toggleId } from './appointmentForm'
 
-const EMPTY_FORM = { name: '', documentNumber: '', email: '', phone: '', position: '' }
+const EMPTY_FORM = { name: '', documentNumber: '', email: '', phone: '', position: '', serviceIds: [] }
 
 const DAY_LABELS = {
   MONDAY: 'Lunes',
@@ -37,6 +41,7 @@ export default function EmployeesPage() {
   const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [catalog, setCatalog] = useState([])
 
   // Modal empleado
   const [showForm, setShowForm] = useState(false)
@@ -54,8 +59,14 @@ export default function EmployeesPage() {
 
   useEffect(() => {
     loadEmployees()
+    cachedApi.catalog(user.companyId)
+      .then(({ data }) => setCatalog(data || []))
+      .catch(() => setCatalog([]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const serviceNames = (ids = []) =>
+    catalog.filter((c) => ids.includes(c.id)).map((c) => c.name)
 
   const loadEmployees = async (pageNum = page) => {
     try {
@@ -84,6 +95,7 @@ export default function EmployeesPage() {
       email: emp.email || '',
       phone: emp.phone || '',
       position: emp.position || '',
+      serviceIds: emp.serviceIds || [],
     })
     setShowForm(true)
   }
@@ -99,6 +111,8 @@ export default function EmployeesPage() {
       email: form.email.trim() || null,
       phone: form.phone.trim() || null,
       position: form.position.trim(),
+      // Solo servicios que siguen en el catálogo; vacío = hace todos
+      serviceIds: form.serviceIds.filter((id) => catalog.some((c) => c.id === id)),
     }
     setSaving(true)
     try {
@@ -245,6 +259,14 @@ export default function EmployeesPage() {
               {emp.documentNumber && <p>🪪 {emp.documentNumber}</p>}
               {emp.email && <p>✉️ {emp.email}</p>}
               {emp.phone && <p>📞 {emp.phone}</p>}
+              <p className="flex items-start gap-1.5">
+                <Scissors className="w-4 h-4 mt-1 shrink-0" />
+                <span>
+                  {serviceNames(emp.serviceIds).length > 0
+                    ? serviceNames(emp.serviceIds).join(', ')
+                    : 'Todos los servicios'}
+                </span>
+              </p>
             </div>
 
             <div className="flex gap-2">
@@ -293,7 +315,7 @@ export default function EmployeesPage() {
       {/* Modal crear/editar empleado */}
       {showForm && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3">
-          <div className="bg-[var(--apple-card)] rounded-2xl border border-apple-border p-6 w-full max-w-md">
+          <div className="bg-[var(--apple-card)] rounded-2xl border border-apple-border p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-semibold text-lg">{editing ? 'Editar empleado' : 'Nuevo empleado'}</h3>
               <button onClick={() => setShowForm(false)} className="text-apple-secondary hover:text-apple-text">
@@ -329,6 +351,34 @@ export default function EmployeesPage() {
                   <label className="label">Teléfono</label>
                   <input type="text" maxLength={30} className="input-field" value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+                </div>
+              </div>
+              <div>
+                <span className="label" id="emp-services-label">Servicios que ofrece</span>
+                <p className="text-sm text-apple-secondary mb-2">
+                  Al agendar solo aparecerá para estos servicios. Si no marcas ninguno, puede hacer todos.
+                </p>
+                <div role="group" aria-labelledby="emp-services-label" className="grid grid-cols-1 gap-2 max-h-48 overflow-y-auto border border-apple-border rounded-xl p-3">
+                  {catalog.map((c) => {
+                    const on = form.serviceIds.includes(c.id)
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setForm({ ...form, serviceIds: toggleId(form.serviceIds, c.id) })}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-left transition-colors ${
+                          on ? 'bg-brand-500/20 text-brand-600' : 'bg-apple-hover text-apple-secondary hover:bg-stone-100'
+                        }`}
+                      >
+                        {on ? <CheckSquare className="w-4 h-4 shrink-0" /> : <Square className="w-4 h-4 shrink-0" />}
+                        <span className="truncate">{c.name}</span>
+                      </button>
+                    )
+                  })}
+                  {catalog.length === 0 && (
+                    <p className="text-sm text-apple-secondary text-center py-2">Aún no hay servicios en el catálogo</p>
+                  )}
                 </div>
               </div>
               <button type="submit" disabled={saving} className="btn-primary w-full justify-center disabled:opacity-50">

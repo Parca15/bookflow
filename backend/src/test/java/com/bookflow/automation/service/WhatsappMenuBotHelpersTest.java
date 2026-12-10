@@ -1,6 +1,7 @@
 package com.bookflow.automation.service;
 
 import com.bookflow.automation.dto.IntegrationDtos.ContextResponse;
+import com.bookflow.automation.dto.IntegrationDtos.EmployeeItem;
 import com.bookflow.automation.dto.IntegrationDtos.ServiceItem;
 import com.bookflow.automation.dto.IntegrationDtos.Slot;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,16 @@ class WhatsappMenuBotHelpersTest {
         assertThat(WhatsappMenuBotService.distinctTimes(slots))
             .extracting(Slot::employeeName)
             .containsExactly("Ana", "Carlos");
+    }
+
+    @Test
+    void employeeWithoutServicesOffersEverything() {
+        EmployeeItem all = new EmployeeItem(1L, "Ana", "Estilista", List.of());
+        EmployeeItem nails = new EmployeeItem(2L, "Carlos", "Manicurista", List.of(7L, 8L));
+
+        assertThat(all.offers(5L)).isTrue();
+        assertThat(nails.offers(7L)).isTrue();
+        assertThat(nails.offers(5L)).isFalse();
     }
 
     @Test

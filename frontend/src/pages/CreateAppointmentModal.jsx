@@ -4,7 +4,7 @@ import { es } from 'date-fns/locale'
 import { Plus, CheckSquare, Square, Search } from 'lucide-react'
 import Modal from '../components/Modal'
 import { fmt, addMinutes, clientName, methodLabels } from './calendarHelpers'
-import { serviceDeposit, effectiveDeposit } from './appointmentForm'
+import { serviceDeposit, effectiveDeposit, employeeOffers } from './appointmentForm'
 import { matchesSearch, formatNumberWithDots, parseFormattedNumber } from '../utils/format'
 
 // A partir de cuántos elementos mostramos un buscador encima de la lista
@@ -52,6 +52,14 @@ export default function CreateAppointmentModal({
   )
   const missing = missingFields(createForm)
 
+  // Solo se ofrecen los empleados que hacen los servicios elegidos. El ya elegido
+  // se mantiene en la lista (marcado) para que no desaparezca sin explicación.
+  const selectedEmployee = employees.find((e) => String(e.id) === String(createForm.employeeId))
+  const employeeMismatch = selectedEmployee && !employeeOffers(selectedEmployee, createForm.serviceIds)
+  const visibleEmployees = employees.filter((e) =>
+    e === selectedEmployee || employeeOffers(e, createForm.serviceIds)
+  )
+
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={`Nueva cita — ${dateLabel}`} maxWidth="max-w-lg" closeLabel="Cerrar">
         <form onSubmit={onSave} className="space-y-4">
@@ -98,10 +106,22 @@ export default function CreateAppointmentModal({
                 style={{ minHeight: '48px' }}
               >
                 <option value="">Seleccionar...</option>
-                {employees.map((e) => (
-                  <option key={e.id} value={e.id}>{e.name} — {e.position}</option>
+                {visibleEmployees.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.name} — {e.position}{e === selectedEmployee && employeeMismatch ? ' (no hace estos servicios)' : ''}
+                  </option>
                 ))}
               </select>
+              {employeeMismatch && (
+                <p className="text-sm text-red-600 mt-1" role="alert">
+                  {selectedEmployee.name} no hace todos los servicios elegidos. Elige a otro empleado.
+                </p>
+              )}
+              {createForm.serviceIds.length > 0 && visibleEmployees.length === 0 && (
+                <p className="text-sm text-apple-secondary mt-1">
+                  Ningún empleado hace todos estos servicios juntos.
+                </p>
+              )}
             </div>
           </div>
 
@@ -258,7 +278,7 @@ export default function CreateAppointmentModal({
 
           <button
             type="submit"
-            disabled={saving || !createForm.clientId || !createForm.employeeId || createForm.serviceIds.length === 0}
+            disabled={saving || employeeMismatch || !createForm.clientId || !createForm.employeeId || createForm.serviceIds.length === 0}
             className="btn-primary w-full justify-center py-3 rounded-xl text-base font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving ? 'Creando...' : 'Crear cita'}

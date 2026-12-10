@@ -7,6 +7,8 @@ import {
   buildAppointmentPayload,
   effectiveDeposit,
   missingSetupMessage,
+  employeeOffers,
+  employeesForServices,
 } from '../appointmentForm'
 
 const catalog = [
@@ -129,5 +131,16 @@ describe('appointmentForm', () => {
         .toEqual({ amount: 35000, paymentMethod: 'CASH' })
       expect(buildAppointmentPayload({ ...form, depositAmount: '35000' }, 0).deposit).toBeUndefined()
     })
+  })
+
+  it('only offers employees who do every selected service (none marked = all)', () => {
+    const ana = { id: 1, serviceIds: [] }
+    const carlos = { id: 2, serviceIds: [1, 3] }
+    const luis = { id: 3 }
+    expect(employeeOffers(ana, [1, 2])).toBe(true)
+    expect(employeeOffers(luis, [2])).toBe(true)
+    expect(employeeOffers(carlos, [1, 3])).toBe(true)
+    expect(employeeOffers(carlos, [1, 2])).toBe(false)
+    expect(employeesForServices([ana, carlos, luis], [2]).map((e) => e.id)).toEqual([1, 3])
   })
 })

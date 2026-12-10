@@ -284,7 +284,13 @@ public class WhatsappMenuBotService {
         }
 
         void askEmployee() {
-            List<EmployeeItem> employees = context().employees();
+            List<EmployeeItem> employees = employeesFor(draft.getCatalogId());
+            if (employees.isEmpty() && !context().employees().isEmpty()) {
+                text("Por ahora nadie del equipo tiene ese servicio en su agenda. Escríbenos al "
+                    + context().companyPhone() + " y te ayudamos.");
+                showMenu(false);
+                return;
+            }
             if (employees.size() <= 1) {
                 draft.setEmployeeId(employees.isEmpty() ? null : employees.get(0).id());
                 askDay();
@@ -300,7 +306,8 @@ public class WhatsappMenuBotService {
 
         void onEmployee(String choice) {
             Long id = idFrom(choice, "emp:");
-            if (id == null || (id != 0 && context().employees().stream().noneMatch(e -> e.id().equals(id)))) {
+            if (id == null || (id != 0 && employeesFor(draft.getCatalogId()).stream()
+                .noneMatch(e -> e.id().equals(id)))) {
                 retry(this::askEmployee);
                 return;
             }
@@ -547,7 +554,14 @@ public class WhatsappMenuBotService {
 
         List<Slot> slots(LocalDate date) {
             int duration = service(draft.getCatalogId()).durationMinutes();
-            return api.findSlots(companyId, date, duration, draft.getEmployeeId(), 30);
+            return api.findSlots(
+                companyId, date, duration, List.of(draft.getCatalogId()), draft.getEmployeeId(), 30
+            );
+        }
+
+        /** Profesionales que hacen ese servicio (los que no tienen ninguno marcado hacen todos). */
+        List<EmployeeItem> employeesFor(Long catalogId) {
+            return context().employees().stream().filter(e -> e.offers(catalogId)).toList();
         }
 
         ServiceItem service(Long id) {
