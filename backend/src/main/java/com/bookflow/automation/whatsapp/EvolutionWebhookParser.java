@@ -4,8 +4,10 @@ import com.bookflow.automation.whatsapp.WhatsappInboundService.InboundMessage;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.time.Instant;
+import java.util.Iterator;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 
 /** Lee los eventos del webhook global de Evolution API v2. */
 final class EvolutionWebhookParser {
@@ -43,9 +45,15 @@ final class EvolutionWebhookParser {
             return Optional.empty();
         }
 
-        String text = textOf(data.path("message"));
+        JsonNode content = data.path("message");
+        String text = textOf(content);
         if (text == null || text.isBlank()) {
-            return Optional.empty();
+            // Audio, sticker, foto sin texto, ubicación…: el bot igual contesta (con el menú
+            // si la conversación empieza), así que cualquier primer mensaje recibe respuesta.
+            if (!isUserContent(content)) {
+                return Optional.empty();
+            }
+            text = "";
         }
         return Optional.of(new InboundMessage(
             instance,
@@ -96,6 +104,11 @@ final class EvolutionWebhookParser {
             {"listResponseMessage", "title"},
             {"templateButtonReplyMessage", "selectedDisplayText"},
             {"imageMessage", "caption"},
+            {"videoMessage", "caption"},
+            {"documentMessage", "caption"},
+            {"documentWithCaptionMessage", "message", "documentMessage", "caption"},
+            {"ephemeralMessage", "message", "conversation"},
+            {"ephemeralMessage", "message", "extendedTextMessage", "text"},
         };
         for (String[] path : paths) {
             JsonNode node = message;
@@ -107,6 +120,27 @@ final class EvolutionWebhookParser {
             }
         }
         return null;
+    }
+
+    /** Mensajes que no escribe el cliente: reacciones, borrados, ediciones, votos, llaves de cifrado. */
+    private static final Set<String> NOT_USER_CONTENT = Set.of(
+        "protocolMessage", "reactionMessage", "senderKeyDistributionMessage", "messageContextInfo",
+        "pollUpdateMessage", "editedMessage", "keepInChatMessage", "pinInChatMessage", "encReactionMessage"
+    );
+
+    /** true si el mensaje trae algo que mandó el cliente (audio, sticker, imagen, contacto, etc.). */
+    static boolean isUserContent(JsonNode message) {
+        if (message == null || !message.isObject()) {
+            return false;
+        }
+        Iterator<String> names = message.fieldNames();
+        while (names.hasNext()) {
+            String name = names.next();
+            if (name.endsWith("Message") && !NOT_USER_CONTENT.contains(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String digits(String jid) {
