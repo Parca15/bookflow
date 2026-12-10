@@ -20,6 +20,7 @@ import java.util.Optional;
 public class WhatsappNotifier {
 
     private final WhatsappProviders providers;
+    private final SelfServiceCancellations selfServiceCancellations;
 
     /** Avisa al cliente de un cambio en su cita. Devuelve true si salió algún mensaje. */
     public boolean notifyEvent(CompanyIntegration integration, AppointmentEventType type, AppointmentEventPayload payload) {
@@ -33,6 +34,8 @@ public class WhatsappNotifier {
                 ? WhatsappMessages.created(payload, integration.isBotEnabled()) : null;
             case RESCHEDULED -> integration.isNotifyRescheduled() ? WhatsappMessages.rescheduled(payload) : null;
             case CANCELLED -> integration.isNotifyCancelled()
+                // Si la canceló el propio cliente desde el bot, el bot ya se lo confirmó.
+                && !selfServiceCancellations.consume(payload.appointment().id())
                 ? WhatsappMessages.cancelled(payload, integration.isBotEnabled()) : null;
             default -> null;
         };

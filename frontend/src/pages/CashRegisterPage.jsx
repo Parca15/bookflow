@@ -12,7 +12,7 @@ import CloseCashModal from './CloseCashModal'
 import HistoryTable from './HistoryTable'
 import CashDetailModal from './CashDetailModal'
 import { Lock, Unlock } from 'lucide-react'
-import { fmt } from './cashRegisterHelpers'
+import { fmt, expectedCash } from './cashRegisterHelpers'
 import { parseFormattedNumber } from '../utils/format'
 import toast from 'react-hot-toast'
 
@@ -163,7 +163,7 @@ export default function CashRegisterPage() {
         onConfirm={handleClose}
         closingAmount={closingAmount}
         setClosingAmount={setClosingAmount}
-        expectedCash={cashRegister?.expectedCashAmount}
+        expectedCash={expectedCash(cashRegister)}
       />
 
       <CashDetailModal register={selectedRegister} onClose={() => setSelectedRegister(null)} />

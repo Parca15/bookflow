@@ -51,7 +51,9 @@ public class AppointmentEntityListener {
 
         if (previous != current) {
             if (current == AppointmentStatus.CANCELLED) {
-                return AppointmentEventType.CANCELLED;
+                // Anular una cita ya completada (p. ej. para devolver el pago) no se le avisa al
+                // cliente: el servicio ya se prestó y un "tu cita fue cancelada" lo confundiría.
+                return previous == AppointmentStatus.COMPLETED ? null : AppointmentEventType.CANCELLED;
             }
             if (current == AppointmentStatus.COMPLETED) {
                 return AppointmentEventType.COMPLETED;

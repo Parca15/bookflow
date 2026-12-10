@@ -105,6 +105,7 @@ class ReportServiceImplTest {
     void getMonthlyReport_dailyBreakdownUsesExpensesNotPayments() {
         LocalDate day = LocalDate.of(2026, 3, 10);
         appointment.setAppointmentDate(day);
+        payment.setPaymentDate(day.atTime(10, 30));
 
         Expense expense = new Expense();
         expense.setAmount(new BigDecimal("12000"));
@@ -115,7 +116,6 @@ class ReportServiceImplTest {
             .thenReturn(List.of(appointment));
         when(paymentRepository.findAllByCompanyIdAndPaymentDateBetween(eq(1L), any(), any())).thenReturn(List.of(payment));
         when(expenseRepository.findAllByCompanyIdAndExpenseDateBetween(eq(1L), any(), any())).thenReturn(List.of(expense));
-        when(paymentRepository.findAllByAppointmentIdIn(List.of(1L))).thenReturn(List.of(payment));
 
         var result = reportService.getMonthlyReport(1L, 2026, 3);
         var tenth = result.getDailyBreakdown().get(9);
@@ -123,6 +123,31 @@ class ReportServiceImplTest {
         assertEquals(10, tenth.getDay());
         assertEquals(new BigDecimal("50000"), tenth.getPayments());
         assertEquals(new BigDecimal("12000"), tenth.getExpenses());
+    }
+
+    @Test
+    void getMonthlyReport_dailyBreakdownAddsUpToMonthlyIncome() {
+        // Un pago de una cita cancelada no llega en la lista del mes (la consulta lo excluye),
+        // así que tampoco debe aparecer en el desglose diario.
+        LocalDate day = LocalDate.of(2026, 3, 10);
+        appointment.setAppointmentDate(day);
+        payment.setPaymentDate(day.atTime(10, 30));
+        Appointment cancelled = new Appointment();
+        cancelled.setId(2L);
+        cancelled.setAppointmentDate(day);
+        cancelled.setStatus(AppointmentStatus.CANCELLED);
+
+        when(appointmentRepository.findAllByCompanyIdAndAppointmentDateBetween(eq(1L), any(LocalDate.class), any(LocalDate.class)))
+            .thenReturn(List.of(appointment, cancelled));
+        when(paymentRepository.findAllByCompanyIdAndPaymentDateBetween(eq(1L), any(), any())).thenReturn(List.of(payment));
+        when(expenseRepository.findAllByCompanyIdAndExpenseDateBetween(eq(1L), any(), any())).thenReturn(List.of());
+
+        var result = reportService.getMonthlyReport(1L, 2026, 3);
+        BigDecimal breakdownTotal = result.getDailyBreakdown().stream()
+            .map(d -> d.getPayments()).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        assertEquals(new BigDecimal("50000"), result.getDailyBreakdown().get(9).getPayments());
+        assertEquals(0, breakdownTotal.compareTo(result.getTotalPayments()));
     }
 
     @Test

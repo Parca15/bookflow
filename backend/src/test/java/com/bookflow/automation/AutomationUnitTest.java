@@ -54,6 +54,10 @@ class AutomationUnitTest {
         completed.setStatus(AppointmentStatus.COMPLETED);
         assertThat(AppointmentEntityListenerTestAccess.detect(completed)).isEqualTo(AppointmentEventType.COMPLETED);
 
+        Appointment voided = appointment(AppointmentStatus.COMPLETED, LocalTime.of(9, 0));
+        voided.setStatus(AppointmentStatus.CANCELLED);
+        assertThat(AppointmentEntityListenerTestAccess.detect(voided)).isNull();
+
         // Marcar el recordatorio o aplicar un cupón no es un cambio notificable.
         Appointment reminder = appointment(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0));
         reminder.setReminderSentAt(java.time.LocalDateTime.now());

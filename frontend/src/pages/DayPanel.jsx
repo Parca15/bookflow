@@ -13,9 +13,12 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
   // Cancelar una cita no se puede deshacer desde aquí: pedimos confirmación
   const handleCancelClick = async (apt) => {
     const who = clientMap[apt.clientId] || `Cliente #${apt.clientId}`
+    // Cancelar una cita anula sus pagos: dejan de sumar en la caja y en los reportes.
+    const voidsPayment = apt.status === 'COMPLETED' || paidAppointments.has(apt.id)
     const ok = await confirm({
       title: 'Cancelar cita',
-      message: `¿Cancelar la cita de ${who} a las ${apt.startTime?.slice(0, 5)}?`,
+      message: `¿Cancelar la cita de ${who} a las ${apt.startTime?.slice(0, 5)}?`
+        + (voidsPayment ? ' Los pagos de esta cita se anularán y dejarán de contar en la caja y en los reportes.' : ''),
       confirmText: 'Sí, cancelar cita',
       danger: true,
     })

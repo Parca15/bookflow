@@ -139,4 +139,11 @@ describe('DayPanel', () => {
     expect(screen.queryByRole('button', { name: /Completar/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Cancelar/ })).toBeInTheDocument()
   })
+
+  it('warns that cancelling a paid appointment voids its payments', async () => {
+    const user = userEvent.setup()
+    renderPanel({ selectedDayApts: [{ ...scheduled, status: 'COMPLETED' }], paidAppointments: new Set([1]) })
+    await user.click(screen.getByRole('button', { name: /Cancelar/ }))
+    expect(screen.getByText(/Los pagos de esta cita se anularán/)).toBeInTheDocument()
+  })
 })
