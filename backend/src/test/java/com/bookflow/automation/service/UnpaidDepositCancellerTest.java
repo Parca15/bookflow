@@ -70,6 +70,16 @@ class UnpaidDepositCancellerTest {
     }
 
     @Test
+    void keepsAppointmentWhenPartOfTheDepositWasPaid() {
+        when(paymentRepository.calculateTotalByAppointmentId(50L)).thenReturn(new BigDecimal("10000"));
+
+        assertThat(canceller.process(50L, NOW)).isFalse();
+
+        verify(appointmentService, never()).cancel(anyLong(), anyLong());
+        assertThat(appointment.getDepositDueAt()).isNull();
+    }
+
+    @Test
     void keepsAppointmentWhenDepositWasPaid() {
         when(paymentRepository.calculateTotalByAppointmentId(50L)).thenReturn(new BigDecimal("30000"));
 

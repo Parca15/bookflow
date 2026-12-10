@@ -492,11 +492,45 @@ class AppointmentServiceImplTest {
     @Test
     void complete_fromScheduled_setsCompleted() {
         Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(10, 0), LocalTime.of(10, 30));
+        a.setAppointmentDate(java.time.LocalDate.now().minusDays(1));
         when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
 
         appointmentService.complete(COMPANY_ID, 99L);
 
         assertEquals(AppointmentStatus.COMPLETED, a.getStatus());
+    }
+
+    @Test
+    void complete_beforeStart_throws() {
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(10, 0), LocalTime.of(10, 30));
+        a.setAppointmentDate(java.time.LocalDate.now().plusDays(1));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+
+        assertThrows(IllegalArgumentException.class, () -> appointmentService.complete(COMPANY_ID, 99L));
+        assertEquals(AppointmentStatus.SCHEDULED, a.getStatus());
+    }
+
+    @Test
+    void cancel_withPayments_throws() {
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(10, 0), LocalTime.of(10, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        when(paymentService.calculateTotalPaid(COMPANY_ID, 99L)).thenReturn(new java.math.BigDecimal("10000"));
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.cancel(COMPANY_ID, 99L));
+        assertEquals(AppointmentServiceImpl.CANNOT_CANCEL_PAID, e.getMessage());
+        assertEquals(AppointmentStatus.SCHEDULED, a.getStatus());
+    }
+
+    @Test
+    void cancel_withoutPayments_cancels() {
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(10, 0), LocalTime.of(10, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        when(paymentService.calculateTotalPaid(COMPANY_ID, 99L)).thenReturn(java.math.BigDecimal.ZERO);
+
+        appointmentService.cancel(COMPANY_ID, 99L);
+
+        assertEquals(AppointmentStatus.CANCELLED, a.getStatus());
     }
 
     @Test

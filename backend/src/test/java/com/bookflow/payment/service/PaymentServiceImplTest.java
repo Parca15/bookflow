@@ -114,6 +114,49 @@ class PaymentServiceImplTest {
             response.getAmount());
     }
 
+    private void stubFullPayment() {
+        AppointmentItem item = new AppointmentItem();
+        item.setPrice(new BigDecimal("100000"));
+        appointment.getServices().add(item);
+        when(appointmentRepository.findByIdAndCompanyId(1L, 1L)).thenReturn(Optional.of(appointment));
+        when(cashRegisterRepository.findByCompanyIdAndStatus(eq(1L), eq(CashRegisterStatus.OPEN)))
+            .thenReturn(Optional.of(cashRegister));
+        when(paymentRepository.calculateTotalByAppointmentId(1L)).thenReturn(new BigDecimal("40000"));
+        when(paymentRepository.save(any(Payment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(paymentMapper.toResponse(any(Payment.class))).thenReturn(new PaymentResponse());
+    }
+
+    private CreatePaymentRequest rest() {
+        CreatePaymentRequest request = new CreatePaymentRequest();
+        request.setAmount(new BigDecimal("60000"));
+        request.setPaymentMethod(PaymentMethod.CASH);
+        return request;
+    }
+
+    @Test
+    void create_payment_completes_started_appointment_when_fully_paid() {
+        appointment.setStatus(com.bookflow.appointment.entity.AppointmentStatus.SCHEDULED);
+        appointment.setAppointmentDate(java.time.LocalDate.now().minusDays(1));
+        appointment.setStartTime(java.time.LocalTime.of(10, 0));
+        stubFullPayment();
+
+        paymentService.create(1L, 1L, rest());
+
+        assertEquals(com.bookflow.appointment.entity.AppointmentStatus.COMPLETED, appointment.getStatus());
+    }
+
+    @Test
+    void create_payment_keeps_future_appointment_scheduled_when_prepaid() {
+        appointment.setStatus(com.bookflow.appointment.entity.AppointmentStatus.SCHEDULED);
+        appointment.setAppointmentDate(java.time.LocalDate.now().plusDays(3));
+        appointment.setStartTime(java.time.LocalTime.of(10, 0));
+        stubFullPayment();
+
+        paymentService.create(1L, 1L, rest());
+
+        assertEquals(com.bookflow.appointment.entity.AppointmentStatus.SCHEDULED, appointment.getStatus());
+    }
+
     @Test
     void create_payment_exceeds_balance() {
         AppointmentItem item = new AppointmentItem();
