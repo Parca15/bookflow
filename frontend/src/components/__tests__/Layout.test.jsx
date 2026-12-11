@@ -7,6 +7,7 @@ import Layout from '../Layout'
 import { useAuth } from '../../context/AuthContext'
 import { cashService } from '../../services/cashService'
 import { renderWithProviders } from '../../test/renderWithProviders'
+import { referenceKey } from '../../services/useCachedServices'
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('../../services/cashService', () => ({ cashService: { getOpen: vi.fn() } }))
@@ -100,6 +101,40 @@ describe('Layout', () => {
     expect(logout).not.toHaveBeenCalled()
     expect(toast.error).toHaveBeenCalledWith('Debes cerrar la caja antes de cerrar sesión')
     expect(screen.getByText('Página de caja')).toBeInTheDocument()
+  })
+
+  it('lets the user log out right after closing the cash register on the same page', async () => {
+    mockUser()
+    cashService.getOpen.mockResolvedValue({ data: { id: 9, status: 'OPEN' } })
+    const user = userEvent.setup()
+    const { queryClient } = renderWithProviders(<Layout />, { route: '/cash' })
+    expect(await screen.findByText('Caja abierta')).toBeInTheDocument()
+
+    // La pantalla de caja cierra la caja e invalida el dato, sin cambiar de ruta
+    const noCash = Object.assign(new Error('sin caja'), { response: { status: 404 } })
+    cashService.getOpen.mockRejectedValue(noCash)
+    await queryClient.invalidateQueries({ queryKey: referenceKey('cashOpen', 3) })
+    await waitFor(() => expect(screen.queryByText('Caja abierta')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: /Cerrar sesión/ }))
+
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(logout).toHaveBeenCalled()
+    expect(screen.getByTestId('location')).toHaveTextContent('/login')
+  })
+
+  it('checks the server when logging out even if the menu still shows the cash register open', async () => {
+    mockUser()
+    cashService.getOpen.mockResolvedValue({ data: { id: 9, status: 'OPEN' } })
+    const user = userEvent.setup()
+    renderWithProviders(<Layout />, { route: '/cash' })
+    expect(await screen.findByText('Caja abierta')).toBeInTheDocument()
+
+    cashService.getOpen.mockRejectedValue(Object.assign(new Error('sin caja'), { response: { status: 404 } }))
+    await user.click(screen.getByRole('button', { name: /Cerrar sesión/ }))
+
+    await waitFor(() => expect(logout).toHaveBeenCalled())
+    expect(toast.error).not.toHaveBeenCalled()
   })
 })
 

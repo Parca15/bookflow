@@ -17,6 +17,21 @@ const CASH_STALE_MS = 15_000
 
 export const referenceKey = (kind, companyId) => ['ref', kind, companyId]
 
+// Consulta de la caja abierta, compartida por el menú (useQuery) y las pantallas
+// (fetchQuery). Guarda { ok: true, data } o, sin caja abierta (404), { ok: false, error }.
+export const cashOpenQuery = (companyId) => ({
+  queryKey: referenceKey('cashOpen', companyId),
+  queryFn: () => cashService.getOpen(companyId).then(
+    (r) => ({ ok: true, data: r.data }),
+    (error) => {
+      if (error?.response?.status === 404) return { ok: false, error }
+      throw error
+    },
+  ),
+  staleTime: CASH_STALE_MS,
+  retry: false,
+})
+
 // Devuelve lo mismo que el servicio de axios ({ data }) para no cambiar a quien lo usa.
 function cached(queryClient, key, request, staleTime) {
   return queryClient
@@ -39,20 +54,11 @@ export function useCachedServices() {
 
     // Sin caja abierta el servidor responde 404: también se guarda, y se vuelve a
     // lanzar el mismo error para que cada pantalla lo maneje como antes.
-    cashOpen: (companyId) =>
+    // Con { fresh: true } se pregunta siempre al servidor (por ejemplo, antes de
+    // cerrar sesión), sin usar lo guardado.
+    cashOpen: (companyId, { fresh = false } = {}) =>
       queryClient
-        .fetchQuery({
-          queryKey: referenceKey('cashOpen', companyId),
-          queryFn: () => cashService.getOpen(companyId).then(
-            (r) => ({ ok: true, data: r.data }),
-            (error) => {
-              if (error?.response?.status === 404) return { ok: false, error }
-              throw error
-            },
-          ),
-          staleTime: CASH_STALE_MS,
-          retry: false,
-        })
+        .fetchQuery({ ...cashOpenQuery(companyId), ...(fresh ? { staleTime: 0 } : {}) })
         .then((result) => {
           if (!result.ok) throw result.error
           return { data: result.data }

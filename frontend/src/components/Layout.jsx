@@ -1,8 +1,8 @@
 import { useState, useEffect, Suspense } from 'react'
-import { useCachedServices } from '../services/useCachedServices'
+import { useCachedServices, cashOpenQuery } from '../services/useCachedServices'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
 import { format } from 'date-fns'
 import { ROLE_LABELS } from '../utils/format'
@@ -59,16 +59,17 @@ export default function Layout() {
   const location = useLocation()
   const queryClient = useQueryClient()
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  // undefined = aún no sabemos; null = no hay caja abierta
-  const [cashOpen, setCashOpen] = useState(undefined)
+  // El menú escucha la misma caché que usa la pantalla de caja: al abrir o cerrar
+  // la caja se invalida y el menú se actualiza solo, sin tener que cambiar de pantalla.
+  const cashQuery = useQuery({ ...cashOpenQuery(user?.companyId), enabled: !!user?.companyId })
+  // undefined = aún no sabemos (o no hay caja abierta); objeto = caja abierta
+  const cashOpen = cashQuery.data?.ok ? (cashQuery.data.data ?? null) : undefined
 
   useEffect(() => {
     if (!user?.companyId) return
     // Se revisa al cambiar de pantalla, pero desde la caché: la pantalla que se abre
     // suele pedir lo mismo y así sale una sola petición.
-    cachedApi.cashOpen(user.companyId)
-      .then((r) => setCashOpen(r.data ?? null))
-      .catch(() => setCashOpen(undefined))
+    cachedApi.cashOpen(user.companyId).catch(() => {})
   }, [user?.companyId, location.pathname])
 
   const handleNavClick = (to) => {
@@ -148,7 +149,12 @@ export default function Layout() {
   )
 
   const handleLogout = async () => {
-    if (cashOpen && cashOpen.status === 'OPEN') {
+    // Se pregunta al servidor en el momento: lo que muestra el menú puede ser viejo
+    // (por ejemplo, si la caja se acaba de cerrar). Si no se puede saber, se deja salir.
+    const current = user?.companyId
+      ? await cachedApi.cashOpen(user.companyId, { fresh: true }).then((r) => r.data).catch(() => null)
+      : null
+    if (current?.status === 'OPEN') {
       toast.error('Debes cerrar la caja antes de cerrar sesión')
       navigate('/cash')
       return
