@@ -45,6 +45,9 @@ class ExpenseServiceImplTest {
     @Mock
     private ExpenseMapper expenseMapper;
 
+    @Mock
+    private com.bookflow.payment.repository.PaymentRepository paymentRepository;
+
     @InjectMocks
     private ExpenseServiceImpl expenseService;
 
@@ -62,6 +65,45 @@ class ExpenseServiceImplTest {
         cashRegister.setId(1L);
         cashRegister.setCompany(company);
         cashRegister.setStatus(CashRegisterStatus.OPEN);
+        cashRegister.setOpeningAmount(new BigDecimal("100000"));
+    }
+
+    @Test
+    void create_cash_expense_above_cash_in_register_is_rejected() {
+        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(cashRegisterRepository.findByCompanyIdAndStatus(eq(1L), eq(CashRegisterStatus.OPEN)))
+            .thenReturn(Optional.of(cashRegister));
+        when(paymentRepository.sumAmountByCashRegisterAndMethod(1L, PaymentMethod.CASH))
+            .thenReturn(new BigDecimal("20000"));
+        when(expenseRepository.sumAmountByCashRegisterAndMethod(1L, PaymentMethod.CASH))
+            .thenReturn(new BigDecimal("70000"));
+
+        CreateExpenseRequest request = new CreateExpenseRequest();
+        request.setAmount(new BigDecimal("50001"));
+        request.setCategory(ExpenseCategory.SUPPLIES);
+        request.setPaymentMethod(PaymentMethod.CASH);
+
+        var ex = assertThrows(com.bookflow.common.exception.BusinessException.class,
+            () -> expenseService.create(1L, request));
+        assertTrue(ex.getMessage().contains("50.000"), ex.getMessage());
+        verify(expenseRepository, never()).save(any());
+    }
+
+    @Test
+    void create_transfer_expense_does_not_check_cash() {
+        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(cashRegisterRepository.findByCompanyIdAndStatus(eq(1L), eq(CashRegisterStatus.OPEN)))
+            .thenReturn(Optional.of(cashRegister));
+        when(expenseRepository.save(any(Expense.class))).thenAnswer(i -> i.getArgument(0));
+
+        CreateExpenseRequest request = new CreateExpenseRequest();
+        request.setAmount(new BigDecimal("999999"));
+        request.setCategory(ExpenseCategory.SUPPLIES);
+        request.setPaymentMethod(PaymentMethod.TRANSFER);
+
+        expenseService.create(1L, request);
+        verify(expenseRepository).save(any(Expense.class));
+        verifyNoInteractions(paymentRepository);
     }
 
     @Test

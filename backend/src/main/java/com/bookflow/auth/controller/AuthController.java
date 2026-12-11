@@ -134,6 +134,16 @@ public class AuthController {
         authService.activateUser(id, user.getId());
     }
 
+    @PatchMapping("/users/{id}/employee")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")
+    public ResponseEntity<UserResponse> linkEmployee(
+        @PathVariable Long id,
+        @RequestBody com.bookflow.auth.dto.request.LinkEmployeeRequest request
+    ) {
+        User user = currentUserService.getCurrentUser();
+        return ResponseEntity.ok(authService.linkEmployee(id, request.getEmployeeId(), user.getId()));
+    }
+
     @DeleteMapping("/users/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN')")

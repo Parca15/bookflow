@@ -41,6 +41,7 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
     private final LoginAttemptService loginAttemptService;
+    private final com.bookflow.employee.repository.EmployeeRepository employeeRepository;
 
     @Override
     public AuthResponse register(RegisterRequest request) {
@@ -102,8 +103,11 @@ public class AuthServiceImpl implements AuthService {
             }
         }
 
+        Long employeeId = resolveEmployeeLink(role, company.getId(), request.getEmployeeId(), null);
+
         User user = User.builder()
             .company(company)
+            .employeeId(employeeId)
             .email(request.getEmail())
             .password(
                 passwordEncoder.encode(
@@ -270,6 +274,46 @@ public class AuthServiceImpl implements AuthService {
         deleteUser(id);
     }
 
+    @Override
+    public UserResponse linkEmployee(Long id, Long employeeId, Long requestUserId) {
+        assertCanManageUser(requestUserId, id);
+        User user = userRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("No se encontró el usuario con id: " + id));
+        Long companyId = user.getCompany() == null ? null : user.getCompany().getId();
+        user.setEmployeeId(resolveEmployeeLink(user.getRole(), companyId, employeeId, user.getId()));
+        return toResponse(userRepository.save(user));
+    }
+
+    /**
+     * Un usuario con rol Empleado debe quedar vinculado a una ficha de empleado de
+     * su empresa (así solo ve sus citas). Otros roles no se vinculan.
+     */
+    private Long resolveEmployeeLink(Role role, Long companyId, Long employeeId, Long userId) {
+        boolean isEmployeeRole = role != null && EMPLOYEE_ROLE.equals(role.getName());
+        if (!isEmployeeRole) {
+            if (employeeId != null) {
+                throw new BusinessException("Solo los usuarios con rol Empleado se vinculan a un empleado.");
+            }
+            return null;
+        }
+        if (employeeId == null) {
+            throw new BusinessException(
+                "Elige a qué empleado corresponde este usuario: así solo verá sus propias citas."
+            );
+        }
+        employeeRepository.findByIdAndCompanyId(employeeId, companyId)
+            .orElseThrow(() -> new ResourceNotFoundException("No se encontró el empleado con id: " + employeeId));
+        boolean taken = userId == null
+            ? userRepository.existsByEmployeeId(employeeId)
+            : userRepository.existsByEmployeeIdAndIdNot(employeeId, userId);
+        if (taken) {
+            throw new BusinessException("Ese empleado ya tiene un usuario vinculado.");
+        }
+        return employeeId;
+    }
+
+    private static final String EMPLOYEE_ROLE = "EMPLOYEE";
+
     private AuthResponse buildAuthResponse(User user, String token) {
         return AuthResponse.builder()
             .token(token)
@@ -304,6 +348,7 @@ public class AuthServiceImpl implements AuthService {
             .fullName(user.getFullName())
             .role(user.getRole().getName())
             .roleLevel(user.getRole().getLevel())
+            .employeeId(user.getEmployeeId())
             .status(user.getStatus())
             .createdAt(user.getCreatedAt())
             .build();

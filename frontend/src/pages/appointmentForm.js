@@ -84,3 +84,23 @@ export function missingSetupMessage({ clients, employees, catalog }) {
   if (catalog.length === 0) return 'Primero crea servicios en el catálogo'
   return null
 }
+
+// Cambiar fecha, hora o empleado de una cita ya agendada: se envían los mismos
+// cliente, servicios y notas, para que solo cambie lo que se movió.
+export function buildReschedulePayload(appointment, form) {
+  return {
+    clientId: appointment.clientId,
+    employeeId: parseInt(form.employeeId),
+    appointmentDate: form.appointmentDate,
+    startTime: form.startTime,
+    notes: appointment.notes || null,
+    services: (appointment.services || []).map((s) => ({ catalogId: s.catalogId })),
+  }
+}
+
+// ¿Cambió algo respecto a la cita? (para no enviar un cambio vacío)
+export function rescheduleChanged(appointment, form) {
+  return String(appointment.employeeId) !== String(form.employeeId)
+    || appointment.appointmentDate !== form.appointmentDate
+    || (appointment.startTime || '').slice(0, 5) !== form.startTime
+}

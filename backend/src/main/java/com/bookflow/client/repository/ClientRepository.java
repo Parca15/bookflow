@@ -84,4 +84,15 @@ public interface ClientRepository extends JpaRepository<Client, Long> {
         @Param("from") java.time.LocalDateTime from,
         @Param("to") java.time.LocalDateTime to
     );
+
+    /** Ids de los clientes que tienen alguna cita con ese empleado. */
+    @Query(
+        value = "SELECT DISTINCT client_id FROM appointments WHERE company_id = :companyId "
+            + "AND employee_id = :employeeId",
+        nativeQuery = true
+    )
+    List<Long> findClientIdsWithAppointmentsOf(
+        @Param("companyId") Long companyId,
+        @Param("employeeId") Long employeeId
+    );
 }

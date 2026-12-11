@@ -29,4 +29,6 @@ public interface AuthService {
     void deleteUser(Long id);
 
     void deleteUser(Long id, Long requestUserId);
+
+    UserResponse linkEmployee(Long id, Long employeeId, Long requestUserId);
 }

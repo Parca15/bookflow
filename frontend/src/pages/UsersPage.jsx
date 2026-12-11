@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext'
 import { authService } from '../services/authService'
 import { companyService } from '../services/companyService'
 import { roleService } from '../services/roleService'
+import { employeeService } from '../services/employeeService'
 import { Users, X, Plus, Trash2, RotateCcw, Ban } from 'lucide-react'
 import toast from 'react-hot-toast'
 import useConfirm from '../hooks/useConfirm'
@@ -18,13 +19,41 @@ export default function UsersPage() {
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
   const [saving, setSaving] = useState(false)
+  // Fichas de empleado por empresa: un usuario con rol Empleado se vincula a la suya
+  const [employeesByCompany, setEmployeesByCompany] = useState({})
   const [form, setForm] = useState({
     companyId: user.companyId,
     fullName: '',
     email: '',
     password: '',
     roleId: '',
+    employeeId: '',
   })
+
+  const loadEmployees = async (companyId) => {
+    if (!companyId || employeesByCompany[companyId]) return
+    try {
+      const { data } = await employeeService.getAll(companyId)
+      setEmployeesByCompany((prev) => ({ ...prev, [companyId]: data || [] }))
+    } catch (e) {
+      setEmployeesByCompany((prev) => ({ ...prev, [companyId]: [] }))
+    }
+  }
+
+  const isEmployeeRole = (roleId) => roles.find((r) => String(r.id) === String(roleId))?.name === 'EMPLOYEE'
+  const formCompanyId = user.role === 'SUPER_ADMIN' ? form.companyId : user.companyId
+  const formNeedsEmployee = isEmployeeRole(form.roleId)
+  const takenEmployeeIds = new Set(users.map((u) => u.employeeId).filter(Boolean))
+
+  useEffect(() => {
+    if (formNeedsEmployee) loadEmployees(formCompanyId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formNeedsEmployee, formCompanyId])
+
+  useEffect(() => {
+    if (users.some((u) => u.role === 'EMPLOYEE')) loadEmployees(user.companyId)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [users])
 
   useEffect(() => {
     loadUsers()
@@ -87,6 +116,7 @@ export default function UsersPage() {
     if (!form.email.trim()) return toast.error('El email es requerido')
     if (form.password.length < 6) return toast.error('La contraseña debe tener al menos 6 caracteres')
     if (!form.roleId) return toast.error('Selecciona un rol')
+    if (formNeedsEmployee && !form.employeeId) return toast.error('Elige a qué empleado corresponde el usuario')
 
     setSaving(true)
     try {
@@ -96,10 +126,11 @@ export default function UsersPage() {
         email: form.email.trim(),
         password: form.password,
         roleId: parseInt(form.roleId),
+        employeeId: formNeedsEmployee ? parseInt(form.employeeId) : null,
       })
       toast.success('Usuario creado')
       setShowCreate(false)
-      setForm({ companyId: user.companyId, fullName: '', email: '', password: '', roleId: '' })
+      setForm({ companyId: user.companyId, fullName: '', email: '', password: '', roleId: '', employeeId: '' })
       loadUsers()
     } catch (err) {
       toast.error(err.response?.data?.message || 'Error al crear usuario')
@@ -126,6 +157,17 @@ export default function UsersPage() {
       loadUsers()
     } catch (err) {
       toast.error(err.response?.data?.message || 'Error al reactivar')
+    }
+  }
+
+  const handleLinkEmployee = async (u, employeeId) => {
+    if (!employeeId) return
+    try {
+      await authService.linkEmployee(u.id, parseInt(employeeId))
+      toast.success('Empleado vinculado')
+      loadUsers()
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'No se pudo vincular el empleado')
     }
   }
 
@@ -199,6 +241,19 @@ export default function UsersPage() {
                   {u.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}
                 </span>
               </div>
+              {u.role === 'EMPLOYEE' && u.id !== user.userId && (
+                <div className="mb-3">
+                  <label className="text-sm text-apple-secondary" htmlFor={`emp-link-${u.id}`}>Ve las citas de</label>
+                  <select id={`emp-link-${u.id}`} className="input-field mt-1"
+                    value={u.employeeId || ''}
+                    onChange={(e) => handleLinkEmployee(u, e.target.value)}>
+                    <option value="">Sin vincular (no ve citas)</option>
+                    {(employeesByCompany[u.companyId] || [])
+                      .filter((e) => e.id === u.employeeId || !takenEmployeeIds.has(e.id))
+                      .map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                  </select>
+                </div>
+              )}
               {companyName(u.companyId) && (user.role === 'SUPER_ADMIN' || companyName(u.companyId) !== user?.companyName) && (
                 <p className="text-base text-apple-secondary mb-3 truncate">Empresa: {companyName(u.companyId)}</p>
               )}
@@ -288,6 +343,19 @@ export default function UsersPage() {
                   ))}
                 </select>
               </div>
+              {formNeedsEmployee && (
+                <div>
+                  <label className="label" htmlFor="user-employee">Empleado</label>
+                  <select id="user-employee" className="input-field" value={form.employeeId}
+                    onChange={(e) => setForm({ ...form, employeeId: e.target.value })}>
+                    <option value="">Seleccionar empleado</option>
+                    {(employeesByCompany[formCompanyId] || [])
+                      .filter((e) => !takenEmployeeIds.has(e.id))
+                      .map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+                  </select>
+                  <p className="text-sm text-apple-secondary mt-1">Solo verá y completará las citas de este empleado.</p>
+                </div>
+              )}
               <button type="submit" disabled={saving} className="btn-primary w-full justify-center disabled:opacity-50">
                 {saving ? 'Creando...' : 'Crear usuario'}
               </button>

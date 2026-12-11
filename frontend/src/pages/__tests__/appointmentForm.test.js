@@ -8,8 +8,7 @@ import {
   effectiveDeposit,
   missingSetupMessage,
   employeeOffers,
-  employeesForServices,
-} from '../appointmentForm'
+  employeesForServices, buildReschedulePayload, rescheduleChanged } from '../appointmentForm'
 
 const catalog = [
   { id: 1, name: 'Corte', price: 25000, durationMinutes: 30 },
@@ -142,5 +141,24 @@ describe('appointmentForm', () => {
     expect(employeeOffers(carlos, [1, 3])).toBe(true)
     expect(employeeOffers(carlos, [1, 2])).toBe(false)
     expect(employeesForServices([ana, carlos, luis], [2]).map((e) => e.id)).toEqual([1, 3])
+  })
+})
+
+describe('reschedule', () => {
+  const apt = {
+    id: 3, clientId: 7, employeeId: 2, appointmentDate: '2026-12-12', startTime: '10:00:00', notes: 'Alérgica',
+    services: [{ catalogId: 11 }, { catalogId: 12 }],
+  }
+
+  it('keeps client, services and notes and sends the new slot', () => {
+    expect(buildReschedulePayload(apt, { employeeId: '4', appointmentDate: '2026-12-13', startTime: '15:30' })).toEqual({
+      clientId: 7, employeeId: 4, appointmentDate: '2026-12-13', startTime: '15:30', notes: 'Alérgica',
+      services: [{ catalogId: 11 }, { catalogId: 12 }],
+    })
+  })
+
+  it('detects when nothing changed', () => {
+    expect(rescheduleChanged(apt, { employeeId: '2', appointmentDate: '2026-12-12', startTime: '10:00' })).toBe(false)
+    expect(rescheduleChanged(apt, { employeeId: '2', appointmentDate: '2026-12-12', startTime: '10:30' })).toBe(true)
   })
 })
