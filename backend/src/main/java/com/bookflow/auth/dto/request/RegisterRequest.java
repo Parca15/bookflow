@@ -30,4 +30,7 @@ public class RegisterRequest {
 
     @NotNull(message = "El rol es requerido")
     private Long roleId;
+
+    /** Ficha de empleado que corresponde al usuario (obligatoria con el rol Empleado). */
+    private Long employeeId;
 }

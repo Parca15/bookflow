@@ -9,6 +9,8 @@ import com.bookflow.appointment.dto.request.CreateAppointmentRequest;
 import com.bookflow.appointment.dto.request.UpdateAppointmentRequest;
 import com.bookflow.appointment.dto.response.AppointmentResponse;
 import com.bookflow.appointment.service.AppointmentService;
+import com.bookflow.common.exception.ResourceNotFoundException;
+import com.bookflow.common.security.EmployeeScope;
 import com.bookflow.common.security.TenantGuard;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,7 @@ public class AppointmentController {
 
     private final AppointmentService appointmentService;
     private final TenantGuard tenantGuard;
+    private final EmployeeScope employeeScope;
 
     @PostMapping("/company/{companyId}")
     @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN') or hasRole('MANAGER') or hasRole('RECEPTIONIST')")
@@ -52,9 +55,7 @@ public class AppointmentController {
         @PathVariable Long id
     ) {
 
-        return ResponseEntity.ok(
-            appointmentService.findById(companyId, id)
-        );
+        return ResponseEntity.ok(findVisible(companyId, id));
     }
 
     @GetMapping("/employee/{employeeId}")
@@ -102,22 +103,22 @@ public class AppointmentController {
         // Con from y to se devuelven solo las citas de ese rango (lo que usa el calendario);
         // sin ellos se mantiene el comportamiento anterior.
         if (from != null && to != null) {
-            return ResponseEntity.ok(
+            return ResponseEntity.ok(onlyVisible(
                 appointmentService.findAllByCompanyAndDateRange(companyId, from, to)
-            );
+            ));
         }
 
-        return ResponseEntity.ok(
+        return ResponseEntity.ok(onlyVisible(
             appointmentService.findAllByCompanyAndDate(
                 companyId,
                 appointmentDate
             )
-        );
+        ));
     }
 
     /** Citas para la pantalla de Pagos, paginadas (por defecto las que tienen saldo pendiente). */
     @GetMapping("/company/{companyId}/paged")
-    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN') or hasRole('MANAGER') or hasRole('RECEPTIONIST') or hasRole('EMPLOYEE')")
+    @PreAuthorize("hasRole('SUPER_ADMIN') or hasRole('ADMIN') or hasRole('MANAGER') or hasRole('RECEPTIONIST')")
     public ResponseEntity<Page<AppointmentResponse>> findPageForPayments(
         @PathVariable Long companyId,
         @RequestParam(defaultValue = "payable") String filter,
@@ -152,6 +153,8 @@ public class AppointmentController {
         @PathVariable Long id
     ) {
 
+        // Un empleado solo puede completar sus propias citas.
+        findVisible(companyId, id);
         appointmentService.complete(companyId, id);
 
         return ResponseEntity.noContent().build();
@@ -199,5 +202,25 @@ public class AppointmentController {
         appointmentService.cancel(companyId, id);
 
         return ResponseEntity.noContent().build();
+    }
+
+    /** La cita, si el usuario actual puede verla (un empleado solo ve las suyas). */
+    private AppointmentResponse findVisible(Long companyId, Long id) {
+        AppointmentResponse appointment = appointmentService.findById(companyId, id);
+        Long onlyEmployee = employeeScope.restrictedEmployeeId();
+        if (onlyEmployee != null && !onlyEmployee.equals(appointment.getEmployeeId())) {
+            throw new ResourceNotFoundException("No se encontró la cita con id: " + id);
+        }
+        return appointment;
+    }
+
+    private List<AppointmentResponse> onlyVisible(List<AppointmentResponse> appointments) {
+        Long onlyEmployee = employeeScope.restrictedEmployeeId();
+        if (onlyEmployee == null) {
+            return appointments;
+        }
+        return appointments.stream()
+            .filter(a -> onlyEmployee.equals(a.getEmployeeId()))
+            .toList();
     }
 }

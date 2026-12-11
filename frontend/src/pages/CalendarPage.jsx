@@ -13,6 +13,7 @@ import DayPanel from './DayPanel'
 import CreateAppointmentModal from './CreateAppointmentModal'
 import PaymentModal from './PaymentModal'
 import CouponModal from './CouponModal'
+import RescheduleModal from './RescheduleModal'
 import { clientName } from './calendarHelpers'
 import {
   emptyAppointmentForm,
@@ -21,6 +22,7 @@ import {
   validateAppointmentForm,
   buildAppointmentPayload,
   missingSetupMessage,
+  buildReschedulePayload,
 } from './appointmentForm'
 import { formatNumberWithDots, parseFormattedNumber, toLocalISODate } from '../utils/format'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
@@ -54,6 +56,10 @@ export default function CalendarPage() {
   const [selectedAppointment, setSelectedAppointment] = useState(null)
   const [isPayFull, setIsPayFull] = useState(false)
   const [savingCoupon, setSavingCoupon] = useState(false)
+  const [rescheduleApt, setRescheduleApt] = useState(null)
+  const [savingReschedule, setSavingReschedule] = useState(false)
+  // El rol Empleado solo ve sus citas y puede completarlas; no cobra, cancela ni mueve citas.
+  const canManage = user.role !== 'EMPLOYEE'
 
   const todayStr = toLocalISODate()
   const [createForm, setCreateForm] = useState(() => emptyAppointmentForm(todayStr))
@@ -339,6 +345,21 @@ export default function CalendarPage() {
     } catch (e) { toast.error(e.response?.data?.message || 'Error al actualizar estado') }
   }
 
+  const handleReschedule = async (form) => {
+    if (!rescheduleApt) return
+    setSavingReschedule(true)
+    try {
+      await appointmentService.update(user.companyId, rescheduleApt.id, buildReschedulePayload(rescheduleApt, form))
+      toast.success('Cita movida')
+      setRescheduleApt(null)
+      loadAppointments()
+      queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
+      queryClient.invalidateQueries({ queryKey: ['daily', user.companyId] })
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'No se pudo mover la cita')
+    } finally { setSavingReschedule(false) }
+  }
+
   const openInvoiceModal = async (apt) => {
     setSelectedAppointment(apt); setShowInvoiceModal(true)
     if (showPaymentModal) return
@@ -365,18 +386,20 @@ export default function CalendarPage() {
           <button onClick={() => setCurrentDate(addMonths(currentDate, -1))} className="btn-secondary px-3 py-2" aria-label="Mes anterior" title="Mes anterior"><ChevronLeft className="w-5 h-5" /></button>
           <button onClick={() => { setCurrentDate(new Date()); setSelectedDate(new Date()) }} className="btn-secondary px-3 py-2">Hoy</button>
           <button onClick={() => setCurrentDate(addMonths(currentDate, 1))} className="btn-secondary px-3 py-2" aria-label="Mes siguiente" title="Mes siguiente"><ChevronRight className="w-5 h-5" /></button>
-          <button onClick={() => openCreateForm(selectedDate)} className="btn-primary ml-2"><Plus className="w-5 h-5" />Nueva cita</button>
+          {canManage && <button onClick={() => openCreateForm(selectedDate)} className="btn-primary ml-2"><Plus className="w-5 h-5" />Nueva cita</button>}
         </div>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-4">
         <CalendarGrid calendarDays={calendarDays} currentDate={currentDate} selectedDate={selectedDate} onSelectDate={handleSelectDate} getStatusCounts={getStatusCounts} />
-        <DayPanel selectedDate={selectedDate} selectedDayApts={selectedDayApts} clientMap={clientMap} onOpenCreateForm={openCreateForm} onStatusChange={handleStatusChange} onOpenPaymentModal={openPaymentModal} onOpenInvoiceModal={openInvoiceModal} onOpenCouponModal={openCouponModal} cashOpen={cashOpen} paidAppointments={paidAppointments} appointmentService={appointmentService} />
+        <DayPanel selectedDate={selectedDate} selectedDayApts={selectedDayApts} clientMap={clientMap} onOpenCreateForm={openCreateForm} onStatusChange={handleStatusChange} onOpenPaymentModal={openPaymentModal} onOpenInvoiceModal={openInvoiceModal} onOpenCouponModal={openCouponModal} onOpenReschedule={setRescheduleApt} canManage={canManage} cashOpen={cashOpen} paidAppointments={paidAppointments} appointmentService={appointmentService} />
       </div>
 
       <CreateAppointmentModal isOpen={showCreateForm} onClose={() => setShowCreateForm(false)} createForm={createForm} setCreateForm={setCreateForm} clients={clients} employees={employees} catalog={catalog} selectedServices={selectedServices} totalPrice={totalPrice} totalMinutes={totalMinutes} requiredDeposit={requiredDeposit} onSave={handleCreate} saving={savingCreate} onToggleService={toggleService} />
 
       <PaymentModal isOpen={showPaymentModal} onClose={() => setShowPaymentModal(false)} appointment={selectedAppointment} clientMap={clientMap} payments={payments} totalPaid={totalPaid} balance={balance} paymentForm={paymentForm} setPaymentForm={setPaymentForm} onPayment={handlePayment} saving={savingPayment} cashOpen={cashOpen} isPayFull={isPayFull} onOpenInvoice={openInvoiceModal} onVoidPayment={handleVoidPayment} />
+
+      <RescheduleModal isOpen={!!rescheduleApt} onClose={() => setRescheduleApt(null)} appointment={rescheduleApt} clientLabel={rescheduleApt ? (clientMap[rescheduleApt.clientId] || `Cliente #${rescheduleApt.clientId}`) : ''} employees={employees} onSave={handleReschedule} saving={savingReschedule} />
 
       <CouponModal isOpen={showCouponModal} onClose={() => setShowCouponModal(false)} appointment={selectedAppointment} onApplyCoupon={handleApplyCoupon} onRemoveCoupon={handleRemoveCoupon} saving={savingCoupon} />
 

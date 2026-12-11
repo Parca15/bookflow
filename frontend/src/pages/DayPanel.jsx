@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
-import { CalendarDays, Plus, Clock, CheckCircle, XCircle, DollarSign, CreditCard, FileText, Ticket } from 'lucide-react'
+import { CalendarDays, Plus, Clock, CheckCircle, XCircle, DollarSign, CreditCard, FileText, Ticket, CalendarClock } from 'lucide-react'
 import { fmt, statusColors, statusLabels, hasStarted, hasPayments } from './calendarHelpers'
 import { serviceName } from '../utils/format'
 import { useNavigate } from 'react-router-dom'
@@ -8,7 +8,7 @@ import DepositPendingBadge from '../components/DepositPendingBadge'
 import toast from 'react-hot-toast'
 import useConfirm from '../hooks/useConfirm'
 
-export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onOpenCreateForm, onStatusChange, onOpenPaymentModal, onOpenInvoiceModal, onOpenCouponModal, cashOpen, paidAppointments, appointmentService }) {
+export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onOpenCreateForm, onStatusChange, onOpenPaymentModal, onOpenInvoiceModal, onOpenCouponModal, onOpenReschedule, canManage = true, cashOpen, paidAppointments, appointmentService }) {
   const navigate = useNavigate()
   const [confirm, confirmDialog] = useConfirm()
 
@@ -53,12 +53,14 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
           <div className="text-center py-8">
             <CalendarDays className="w-10 h-10 mx-auto mb-3 text-apple-secondary opacity-40" />
             <p className="text-sm text-apple-secondary">No hay citas este día</p>
-            <button
-              onClick={() => onOpenCreateForm(selectedDate)}
-              className="btn-primary mt-3 text-sm px-4 py-2"
-            >
-              <Plus className="w-4 h-4" />Nueva cita
-            </button>
+            {canManage && (
+              <button
+                onClick={() => onOpenCreateForm(selectedDate)}
+                className="btn-primary mt-3 text-sm px-4 py-2"
+              >
+                <Plus className="w-4 h-4" />Nueva cita
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -74,7 +76,8 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                 // "Completar" solo desde la hora de la cita (al crearla no tiene sentido) y
                 // "Cancelar" solo si no hay dinero recibido. Al pagar todo se completa sola.
                 const showComplete = apt.status === 'SCHEDULED' && hasStarted(apt)
-                const showCancel = apt.status === 'SCHEDULED' && !withMoney
+                const showCancel = canManage && apt.status === 'SCHEDULED' && !withMoney
+                const showReschedule = canManage && apt.status === 'SCHEDULED' && !!onOpenReschedule
                 return (
                   <div
                     key={apt.id}
@@ -129,11 +132,19 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                         )}
                       </div>
                     )}
-                    {!isCancelled && withMoney && (
+                    {showReschedule && (
+                      <button
+                        onClick={() => onOpenReschedule(apt)}
+                        className="w-full flex items-center justify-center gap-1 px-2 py-2 mt-1 rounded-lg text-sm font-medium bg-blue-500/10 text-blue-700 hover:bg-blue-500/20 transition-colors"
+                      >
+                        <CalendarClock className="w-4 h-4" />Cambiar fecha u hora
+                      </button>
+                    )}
+                    {!isCancelled && withMoney && canManage && (
                       <p className="text-xs text-apple-secondary mt-1">Tiene pagos o abonos: ya no se puede cancelar.</p>
                     )}
 
-                    {canPay && (
+                    {canPay && canManage && (
                       <>
                         <div className="flex gap-1 mt-2">
                           <button
@@ -171,7 +182,7 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                       </>
                     )}
 
-                    {!isCancelled && (
+                    {!isCancelled && canManage && (
                       <button
                         onClick={() => onOpenInvoiceModal(apt)}
                         className="w-full flex items-center justify-center gap-1 px-2 py-2 mt-1 rounded-lg text-sm font-medium bg-apple-hover text-apple-secondary hover:bg-stone-200 transition-colors"
@@ -183,12 +194,14 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                 )
               })}
             </div>
-            <button
-              onClick={() => onOpenCreateForm(selectedDate)}
-              className="btn-primary w-full mt-3 justify-center text-sm py-2"
-            >
-              <Plus className="w-4 h-4" />Nueva cita
-            </button>
+            {canManage && (
+              <button
+                onClick={() => onOpenCreateForm(selectedDate)}
+                className="btn-primary w-full mt-3 justify-center text-sm py-2"
+              >
+                <Plus className="w-4 h-4" />Nueva cita
+              </button>
+            )}
           </>
         )}
       </div>

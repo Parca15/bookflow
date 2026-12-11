@@ -32,4 +32,8 @@ export const authService = {
 
   delete: (id) =>
     api.delete(`/api/v1/auth/users/${id}`),
+
+  // Vincula un usuario con rol Empleado a su ficha de empleado
+  linkEmployee: (id, employeeId) =>
+    api.patch(`/api/v1/auth/users/${id}/employee`, { employeeId }),
 }

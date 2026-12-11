@@ -157,4 +157,20 @@ describe('DayPanel', () => {
     expect(screen.queryByRole('button', { name: /Cancelar/ })).not.toBeInTheDocument()
     expect(screen.getAllByText('Tiene pagos o abonos: ya no se puede cancelar.')).toHaveLength(2)
   })
+
+  it('opens the reschedule form for a scheduled appointment', async () => {
+    const user = userEvent.setup()
+    const onOpenReschedule = vi.fn()
+    renderPanel({ onOpenReschedule })
+    await user.click(screen.getByRole('button', { name: /Cambiar fecha u hora/ }))
+    expect(onOpenReschedule).toHaveBeenCalledWith(scheduled)
+  })
+
+  it('an employee only gets the complete action', () => {
+    renderPanel({ onOpenReschedule: vi.fn(), canManage: false })
+    expect(screen.queryByRole('button', { name: /Cambiar fecha u hora/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cancelar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Pagar/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Nueva cita/ })).not.toBeInTheDocument()
+  })
 })

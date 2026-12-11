@@ -50,6 +50,10 @@ public class User {
     @Column(nullable = false, length = 20)
     private UserStatus status;
 
+    /** Ficha de empleado del usuario (rol Empleado): define qué citas y clientes ve. */
+    @Column(name = "employee_id")
+    private Long employeeId;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

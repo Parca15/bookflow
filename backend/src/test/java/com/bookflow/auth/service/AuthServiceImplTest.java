@@ -58,6 +58,9 @@ class AuthServiceImplTest {
     private com.bookflow.auth.security.LoginAttemptService loginAttemptService =
         new com.bookflow.auth.security.LoginAttemptService();
 
+    @Mock
+    private com.bookflow.employee.repository.EmployeeRepository employeeRepository;
+
     @InjectMocks
     private AuthServiceImpl authService;
 
@@ -118,6 +121,73 @@ class AuthServiceImplTest {
         assertEquals("ADMIN", response.getRole());
         assertEquals(1L, response.getCompanyId());
         assertEquals("Test Company", response.getCompanyName());
+    }
+
+    private Role employeeRole() {
+        return Role.builder().id(5L).name("EMPLOYEE").displayName("Empleado").level(20)
+            .isSystem(true).permissions(Set.of()).build();
+    }
+
+    private RegisterRequest employeeRequest(Long employeeId) {
+        RegisterRequest request = new RegisterRequest();
+        request.setCompanyId(1L);
+        request.setEmail("emp@test.com");
+        request.setPassword("Secret123");
+        request.setFullName("Empleada");
+        request.setRoleId(5L);
+        request.setEmployeeId(employeeId);
+        return request;
+    }
+
+    @Test
+    void register_employee_role_requires_employee_link() {
+        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(roleRepository.findById(5L)).thenReturn(Optional.of(employeeRole()));
+
+        var ex = assertThrows(com.bookflow.common.exception.BusinessException.class,
+            () -> authService.register(employeeRequest(null)));
+        assertTrue(ex.getMessage().contains("empleado"));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void register_employee_role_links_employee_of_company() {
+        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(roleRepository.findById(5L)).thenReturn(Optional.of(employeeRole()));
+        when(employeeRepository.findByIdAndCompanyId(30L, 1L))
+            .thenReturn(Optional.of(new com.bookflow.employee.entity.Employee()));
+        when(userRepository.existsByEmployeeId(30L)).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(i -> {
+            User u = i.getArgument(0);
+            u.setId(9L);
+            return u;
+        });
+
+        authService.register(employeeRequest(30L));
+
+        verify(userRepository).save(argThat(u -> Long.valueOf(30L).equals(u.getEmployeeId())));
+    }
+
+    @Test
+    void register_employee_already_linked_is_rejected() {
+        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(roleRepository.findById(5L)).thenReturn(Optional.of(employeeRole()));
+        when(employeeRepository.findByIdAndCompanyId(30L, 1L))
+            .thenReturn(Optional.of(new com.bookflow.employee.entity.Employee()));
+        when(userRepository.existsByEmployeeId(30L)).thenReturn(true);
+
+        assertThrows(com.bookflow.common.exception.BusinessException.class,
+            () -> authService.register(employeeRequest(30L)));
+    }
+
+    @Test
+    void register_employee_of_other_company_is_rejected() {
+        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(roleRepository.findById(5L)).thenReturn(Optional.of(employeeRole()));
+        when(employeeRepository.findByIdAndCompanyId(77L, 1L)).thenReturn(Optional.empty());
+
+        assertThrows(com.bookflow.common.exception.ResourceNotFoundException.class,
+            () -> authService.register(employeeRequest(77L)));
     }
 
     @Test
