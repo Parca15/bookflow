@@ -63,10 +63,10 @@ describe('DashboardPage', () => {
     ] })
     renderWithProviders(<DashboardPage />)
 
-    const lane = await screen.findByRole('row', { name: /Mateo Díaz/ })
+    const lane = await screen.findByRole('group', { name: 'Citas de Mateo Díaz' })
     expect(within(lane).getAllByText('Laura Gómez').length).toBeGreaterThan(0)
     expect(within(lane).getAllByText('Carlos Ruiz').length).toBeGreaterThan(0)
-    expect(screen.getByRole('row', { name: /Sofía Ríos/ })).toHaveTextContent('Libre todo el día')
+    expect(screen.getByRole('group', { name: 'Estado de Sofía Ríos' })).toHaveTextContent('Libre todo el día')
     expect(screen.getByText('Abierta')).toBeInTheDocument()
     expect(screen.getByText('Transferencia')).toBeInTheDocument()
     expect(screen.queryByText('Tarjeta')).not.toBeInTheDocument()

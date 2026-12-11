@@ -150,7 +150,8 @@ export default function CalendarPage() {
   }
 
   // Enlaces desde el Dashboard: ?fecha=YYYY-MM-DD abre ese día y ?nueva=1 abre el
-  // formulario de cita. Se aplican una vez, cuando ya hay clientes y servicios.
+  // formulario de cita (con ?hora=HH:MM y ?empleado=id lo deja prellenado, desde un
+  // hueco libre de la agenda). Se aplican una vez, cuando ya hay clientes y servicios.
   useEffect(() => {
     if (!referenceLoaded) return
     const fecha = searchParams.get('fecha')
@@ -163,7 +164,14 @@ export default function CalendarPage() {
       setSelectedDate(day)
       setCurrentDate(day)
     }
-    if (nueva) openCreateForm(day)
+    if (nueva) {
+      const hora = searchParams.get('hora')
+      const empleado = searchParams.get('empleado')
+      openCreateForm(day, {
+        ...(hora && /^\d{2}:\d{2}$/.test(hora) ? { startTime: hora } : {}),
+        ...(empleado && employees.some((e) => String(e.id) === empleado) ? { employeeId: empleado } : {}),
+      })
+    }
     setSearchParams({}, { replace: true })
   }, [referenceLoaded])
 
@@ -194,10 +202,10 @@ export default function CalendarPage() {
     }
   }
 
-  const openCreateForm = (date) => {
+  const openCreateForm = (date, preset = {}) => {
     const missing = missingSetupMessage({ clients, employees, catalog })
     if (missing) return toast.error(missing)
-    setCreateForm(emptyAppointmentForm(format(date, 'yyyy-MM-dd')))
+    setCreateForm({ ...emptyAppointmentForm(format(date, 'yyyy-MM-dd')), ...preset })
     setShowCreateForm(true)
   }
 

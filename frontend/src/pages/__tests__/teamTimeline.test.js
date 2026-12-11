@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildLanes, dayRange, pendingBalance, toMinutes, upcomingCount } from '../teamTimeline'
+import { buildLanes, busyMinutes, dayRange, employeeStatus, formatMinutes, freeGaps, pendingBalance, placeOverlapping, toMinutes, upcomingCount } from '../teamTimeline'
 
 describe('teamTimeline helpers', () => {
   it('converts times to minutes', () => {
@@ -52,5 +52,29 @@ describe('overdueAppointments', () => {
     ]
     expect(overdueAppointments(list, '2026-12-10').map((a) => a.id)).toEqual([2, 1])
     expect(overdueAppointments(null, '2026-12-10')).toEqual([])
+  })
+})
+
+describe('agenda por columnas', () => {
+  const ap = (startTime, endTime, extra = {}) => ({ startTime, endTime, status: 'SCHEDULED', ...extra })
+
+  it('places overlapping appointments side by side', () => {
+    const placed = placeOverlapping([ap('09:00', '10:00', { id: 1 }), ap('09:30', '10:30', { id: 2 }), ap('11:00', '12:00', { id: 3 })])
+    expect(placed.map((p) => [p.appointment.id, p.col, p.cols])).toEqual([[1, 0, 2], [2, 1, 2], [3, 0, 1]])
+  })
+
+  it('finds free gaps from now on, ignoring cancelled appointments', () => {
+    const items = [ap('09:00', '10:00'), ap('11:00', '11:30', { status: 'CANCELLED' }), ap('13:00', '14:00')]
+    expect(freeGaps(items, 9 * 60, 19 * 60)).toEqual([{ start: 600, end: 780 }, { start: 840, end: 1140 }])
+    expect(freeGaps(items, 13 * 60 + 30, 14 * 60 + 30)).toEqual([])
+  })
+
+  it('sums busy minutes and tells whether the employee is busy now', () => {
+    const items = [ap('09:00', '10:30'), ap('15:00', '16:00'), ap('12:00', '13:00', { status: 'CANCELLED' })]
+    expect(busyMinutes(items)).toBe(150)
+    expect(employeeStatus(items, 9 * 60 + 15)).toEqual({ kind: 'busy', until: 630 })
+    expect(employeeStatus(items, 12 * 60)).toEqual({ kind: 'free', until: 900 })
+    expect(employeeStatus(items, 17 * 60)).toEqual({ kind: 'free', until: null })
+    expect(formatMinutes(905)).toBe('15:05')
   })
 })
