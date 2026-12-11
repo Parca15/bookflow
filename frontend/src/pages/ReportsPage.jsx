@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useCachedServices } from '../services/useCachedServices'
 import { useAuth } from '../context/AuthContext'
 import { reportService } from '../services/reportService'
@@ -76,8 +77,16 @@ export default function ReportsPage() {
   const [downloading, setDownloading] = useState(false)
   const reportRef = useRef(null)
 
+  const queryClient = useQueryClient()
   useEffect(() => {
     loadCompany()
+    // Las calificaciones se muestran abajo, cuando el reporte ya cargó. Pedirlas desde
+    // ya, en paralelo con el reporte, evita esperar una petición detrás de la otra.
+    queryClient.prefetchQuery({
+      queryKey: ['ratings', 30],
+      queryFn: () => reportService.getRatings(30),
+      retry: false,
+    })
   }, [])
 
   useEffect(() => {

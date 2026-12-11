@@ -107,11 +107,11 @@ export default function Layout() {
   const canSeeCash = !user?.permissions?.length || hasPermission('CASH_REGISTER')
   const showCashStatus = !!user?.companyId && canSeeCash && cashOpen !== undefined
 
+  // Al volver al inicio no hace falta invalidar el dashboard: su consulta tiene
+  // staleTime 0 y se vuelve a pedir sola al montarse. Invalidarlo aquí mandaba la
+  // misma petición dos veces seguidas, y es la más pesada para el servidor.
   useEffect(() => {
     setSidebarOpen(false)
-    if (location.pathname === '/' && user?.companyId) {
-      queryClient.invalidateQueries({ queryKey: ['dashboard', user.companyId] })
-    }
   }, [location.pathname])
 
   const dailyItems = navItems.filter((i) => i.group === 'daily')
