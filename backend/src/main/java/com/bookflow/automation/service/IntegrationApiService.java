@@ -14,7 +14,12 @@ import com.bookflow.appointment.service.AppointmentService;
 import com.bookflow.appointment.service.impl.AppointmentServiceImpl;
 import com.bookflow.automation.config.AutomationProperties;
 import com.bookflow.automation.dto.IntegrationDtos.*;
+import com.bookflow.automation.entity.AppointmentRating;
+import com.bookflow.automation.repository.AppointmentRatingRepository;
 import com.bookflow.automation.repository.AutomationAppointmentRepository;
+import com.bookflow.automation.repository.CompanyIntegrationRepository;
+import com.bookflow.automation.entity.CompanyIntegration;
+import com.bookflow.appointment.dto.request.UpdateAppointmentRequest;
 import com.bookflow.automation.whatsapp.SelfServiceCancellations;
 import com.bookflow.catalog.entity.Catalog;
 import com.bookflow.catalog.entity.CatalogStatus;
@@ -69,6 +74,8 @@ public class IntegrationApiService {
     private final AutomationProperties properties;
     private final SelfServiceCancellations selfServiceCancellations;
     private final CompanyProfileRepository profileRepository;
+    private final CompanyIntegrationRepository integrationRepository;
+    private final AppointmentRatingRepository ratingRepository;
 
     @Transactional(readOnly = true)
     public ContextResponse context(Long companyId) {
@@ -247,6 +254,138 @@ public class IntegrationApiService {
         }
     }
 
+    /** Cita programada del cliente que se puede mover, o vacío si no es suya. */
+    @Transactional(readOnly = true)
+    public Optional<MoveInfo> appointmentToMove(Long companyId, Long appointmentId, String phone) {
+        return appointmentRepository.findByIdAndCompanyId(appointmentId, companyId)
+            .filter(a -> a.getStatus() == AppointmentStatus.SCHEDULED)
+            .filter(a -> PhoneNumbers.sameNumber(a.getClient().getPhone(), phone, properties.getDefaultCountryCode()))
+            .map(a -> new MoveInfo(
+                a.getId(),
+                a.getServices().stream().map(i -> i.getCatalog().getId()).toList(),
+                a.getServices().stream().mapToInt(AppointmentItem::getDurationMinutes).sum(),
+                a.getEmployee().getId(),
+                a.getEmployee().getName(),
+                a.getAppointmentDate(),
+                a.getStartTime(),
+                a.getServices().stream().map(i -> i.getCatalog().getName()).toList()
+            ));
+    }
+
+    /**
+     * El cliente mueve su cita a otro día u hora, con el mismo profesional y los mismos servicios.
+     * Es la misma cita: sus pagos y abonos siguen con ella (no se cancela ni se crea otra).
+     */
+    public BookedAppointment rescheduleAppointment(
+        Long companyId, Long appointmentId, String phone, LocalDate date, LocalTime startTime
+    ) {
+        Appointment appointment = appointmentRepository.findByIdAndCompanyId(appointmentId, companyId)
+            .orElseThrow(() -> new ResourceNotFoundException("No se encontró la cita."));
+        if (!PhoneNumbers.sameNumber(
+            appointment.getClient().getPhone(), phone, properties.getDefaultCountryCode()
+        )) {
+            throw new ResourceNotFoundException("No se encontró la cita.");
+        }
+        if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
+            throw new IllegalArgumentException("Solo se pueden cambiar citas programadas.");
+        }
+
+        UpdateAppointmentRequest update = new UpdateAppointmentRequest();
+        update.setClientId(appointment.getClient().getId());
+        update.setEmployeeId(appointment.getEmployee().getId());
+        update.setAppointmentDate(date);
+        update.setStartTime(startTime);
+        update.setNotes(appointment.getNotes());
+        update.setServices(appointment.getServices().stream().map(i -> {
+            AppointmentServiceRequest item = new AppointmentServiceRequest();
+            item.setCatalogId(i.getCatalog().getId());
+            return item;
+        }).toList());
+
+        // El bot ya le confirma el cambio al cliente: el aviso automático sobra.
+        selfServiceCancellations.mark(appointmentId);
+        appointmentService.update(companyId, appointmentId, update);
+
+        Appointment moved = appointmentRepository.findByIdAndCompanyId(appointmentId, companyId).orElseThrow();
+        LocalDateTime start = LocalDateTime.of(moved.getAppointmentDate(), moved.getStartTime());
+        if (moved.getDepositDueAt() != null && moved.getDepositDueAt().isAfter(start)) {
+            // El plazo del abono nunca pasa de la hora de la cita.
+            moved.setDepositDueAt(start);
+        }
+        return toBookedAppointment(moved);
+    }
+
+    /**
+     * Si en este momento no atiende ningún profesional (según sus horarios), cuándo abren.
+     * Vacío si están atendiendo, si el negocio apagó el aviso o si no hay horarios cargados.
+     */
+    @Transactional(readOnly = true)
+    public Optional<LocalDateTime> closedUntil(Long companyId) {
+        boolean enabled = integrationRepository.findByCompanyId(companyId)
+            .map(CompanyIntegration::isAfterHoursNotice)
+            .orElse(false);
+        if (!enabled) {
+            return Optional.empty();
+        }
+        List<Schedule> schedules = employeeRepository.findAllByCompanyIdAndStatus(companyId, EmployeeStatus.ACTIVE)
+            .stream()
+            .flatMap(e -> scheduleRepository.findAllByEmployeeIdAndStatus(e.getId(), ScheduleStatus.ACTIVE).stream())
+            .toList();
+        return nextOpening(schedules, LocalDateTime.now(properties.zoneId()));
+    }
+
+    /** Vacío si alguien atiende en {@code now}; si no, la próxima hora de apertura (7 días). */
+    static Optional<LocalDateTime> nextOpening(List<Schedule> schedules, LocalDateTime now) {
+        if (schedules.isEmpty()) {
+            return Optional.empty();
+        }
+        LocalDateTime best = null;
+        for (int i = 0; i <= 7; i++) {
+            LocalDate date = now.toLocalDate().plusDays(i);
+            ScheduleDay day = ScheduleDay.valueOf(date.getDayOfWeek().name());
+            for (Schedule s : schedules) {
+                if (s.getDayOfWeek() != day) {
+                    continue;
+                }
+                LocalDateTime start = LocalDateTime.of(date, s.getStartTime());
+                LocalDateTime end = LocalDateTime.of(date, s.getEndTime());
+                if (!now.isBefore(start) && now.isBefore(end)) {
+                    return Optional.empty();
+                }
+                if (start.isAfter(now) && (best == null || start.isBefore(best))) {
+                    best = start;
+                }
+            }
+            if (best != null) {
+                break;
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
+    /** Guarda la calificación (1 a 5) de una cita; si ya tenía, la reemplaza. */
+    public void rateAppointment(Long companyId, Long appointmentId, int score) {
+        Appointment appointment = appointmentRepository.findByIdAndCompanyId(appointmentId, companyId)
+            .orElseThrow(() -> new ResourceNotFoundException("No se encontró la cita."));
+        AppointmentRating rating = ratingRepository.findByAppointmentId(appointmentId).orElseGet(AppointmentRating::new);
+        rating.setCompanyId(companyId);
+        rating.setAppointmentId(appointmentId);
+        rating.setEmployeeId(appointment.getEmployee() == null ? null : appointment.getEmployee().getId());
+        rating.setScore((short) Math.max(1, Math.min(5, score)));
+        if (rating.getCreatedAt() == null) {
+            rating.setCreatedAt(LocalDateTime.now(properties.zoneId()));
+        }
+        ratingRepository.save(rating);
+    }
+
+    public void commentRating(Long appointmentId, String comment) {
+        ratingRepository.findByAppointmentId(appointmentId).ifPresent(r -> {
+            String c = comment.trim();
+            r.setComment(c.length() > 500 ? c.substring(0, 500) : c);
+            ratingRepository.save(r);
+        });
+    }
+
     // ----------------------------------------------------------------------
 
     List<Slot> findSlots(
@@ -256,6 +395,19 @@ public class IntegrationApiService {
         List<Long> catalogIds,
         Long employeeId,
         int stepMinutes
+    ) {
+        return findSlots(companyId, date, durationMinutes, catalogIds, employeeId, stepMinutes, null);
+    }
+
+    /** {@code movingAppointmentId}: la cita que se está moviendo no ocupa su propio horario. */
+    List<Slot> findSlots(
+        Long companyId,
+        LocalDate date,
+        int durationMinutes,
+        List<Long> catalogIds,
+        Long employeeId,
+        int stepMinutes,
+        Long movingAppointmentId
     ) {
         LocalDateTime now = LocalDateTime.now(properties.zoneId());
         if (date.isBefore(now.toLocalDate())) {
@@ -300,6 +452,7 @@ public class IntegrationApiService {
                 .findAllByEmployeeIdAndAppointmentDate(employee.getId(), date)
                 .stream()
                 .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED)
+                .filter(a -> !a.getId().equals(movingAppointmentId))
                 .toList();
 
             for (Schedule schedule : scheduleRepository.findAllByEmployeeIdAndDayOfWeekAndStatus(

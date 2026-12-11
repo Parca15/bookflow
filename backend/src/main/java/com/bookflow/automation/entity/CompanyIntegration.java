@@ -89,6 +89,14 @@ public class CompanyIntegration {
     @Column(name = "reminder_hours_before", nullable = false)
     private int reminderHoursBefore = 24;
 
+    /** Pedirle al cliente una calificación de 1 a 5 cuando se completa la cita. */
+    @Column(name = "ask_rating", nullable = false)
+    private boolean askRating = true;
+
+    /** Si escriben cuando no hay nadie atendiendo, el bot lo dice y cuándo abren. */
+    @Column(name = "after_hours_notice", nullable = false)
+    private boolean afterHoursNotice = true;
+
     @Column(name = "bot_enabled", nullable = false)
     private boolean botEnabled = true;
 

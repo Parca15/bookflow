@@ -361,6 +361,25 @@ class WhatsappUnitTest {
     }
 
     @Test
+    void rescheduleMadeFromTheBotIsNotAnnouncedTwiceToTheClient() {
+        FakeProvider provider = new FakeProvider();
+        SelfServiceCancellations changes = new SelfServiceCancellations();
+        WhatsappNotifier notifier = notifier(provider, changes);
+
+        changes.mark(10L);
+        notifier.notifyEvent(integration(), AppointmentEventType.RESCHEDULED, payload("APP", "573009998877"));
+
+        // Solo el profesional se entera: el cliente ya lo confirmó en el chat.
+        assertThat(provider.sent).extracting(s -> s[1]).containsExactly("573009998877");
+    }
+
+    @Test
+    void ratingRequestNamesTheProfessional() {
+        assertThat(WhatsappMessages.ratingRequest(payload("APP", null)))
+            .contains("Barbería Sol").contains("Laura").contains("con Carlos").contains("*1*").contains("*5*");
+    }
+
+    @Test
     void relativeDayWording() {
         LocalDate today = LocalDate.of(2026, 12, 9);
         assertThat(WhatsappMessages.relativeDay(today, today)).isEqualTo("hoy");

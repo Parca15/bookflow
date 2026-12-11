@@ -67,7 +67,9 @@ public final class SettingsDtos {
         boolean remindClient,
         boolean remindEmployee,
         int reminderHoursBefore,
-        boolean botEnabled
+        boolean botEnabled,
+        boolean askRating,
+        boolean afterHoursNotice
     ) {
     }
 
@@ -81,7 +83,9 @@ public final class SettingsDtos {
         boolean remindEmployee,
         @Min(value = 1, message = "Mínimo 1 hora") @Max(value = 72, message = "Máximo 72 horas")
         int reminderHoursBefore,
-        boolean botEnabled
+        boolean botEnabled,
+        boolean askRating,
+        boolean afterHoursNotice
     ) {
     }
 

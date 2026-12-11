@@ -11,6 +11,7 @@ import com.bookflow.automation.dto.IntegrationDtos.ClientItem;
 import com.bookflow.automation.dto.IntegrationDtos.ContextResponse;
 import com.bookflow.automation.dto.IntegrationDtos.CreateAppointmentRequest;
 import com.bookflow.automation.dto.IntegrationDtos.EmployeeItem;
+import com.bookflow.automation.dto.IntegrationDtos.MoveInfo;
 import com.bookflow.automation.dto.IntegrationDtos.ServiceItem;
 import com.bookflow.automation.dto.IntegrationDtos.Slot;
 import com.bookflow.automation.entity.WhatsappSession;
@@ -65,6 +66,8 @@ public class WhatsappMenuBotService {
     static final int SLOTS_PER_PAGE = 9;
     static final int AGENDA_DAYS = 7;
     static final int HANDOFF_HOURS = 12;
+    /** Tiempo para responder la calificación después de que se completa la cita. */
+    static final int RATING_HOURS = 48;
 
     private static final Locale ES = Locale.forLanguageTag("es-CO");
     private static final DateTimeFormatter DAY_TITLE = DateTimeFormatter.ofPattern("EEE d MMM", ES);
@@ -86,6 +89,9 @@ public class WhatsappMenuBotService {
 
     public enum Step {
         MENU, SERVICE, EMPLOYEE, DAY, TIME, NAME, CONFIRM, CANCEL_PICK, CANCEL_CONFIRM,
+        MOVE_PICK, MOVE_CONFIRM,
+        /** Se le pidió calificar la cita (1 a 5); {@code RATING_COMMENT}: puede dejar un comentario. */
+        RATING, RATING_COMMENT,
         /** Atiende una persona del negocio: el bot no responde. */
         HUMAN
     }
@@ -101,6 +107,10 @@ public class WhatsappMenuBotService {
         String name;
         int slotPage;
         Long appointmentId;
+        // Cambiar una cita: mismos servicios y profesional, otro día u hora.
+        boolean moving;
+        List<Long> moveCatalogIds = new ArrayList<>();
+        int moveDuration;
         List<String> options = new ArrayList<>();   // ids en el orden mostrado, para respuestas con número
     }
 
@@ -129,7 +139,20 @@ public class WhatsappMenuBotService {
             return new ChatReply(List.of());
         }
 
+        // Calificación pendiente: un número del 1 al 5 la responde; cualquier otra cosa sigue al bot.
+        if (Step.RATING.name().equals(session.getState()) && session.getUpdatedAt() != null
+            && session.getUpdatedAt().isAfter(now.minusHours(RATING_HOURS))) {
+            Integer score = ratingFrom(text);
+            Draft pending = readDraft(session.getData());
+            if (score != null && pending.getAppointmentId() != null) {
+                Conversation c = new Conversation(companyId, phone, request.name(), pending);
+                c.onRating(score);
+                return save(session, c, now);
+            }
+        }
+
         boolean expired = withHuman
+            || Step.RATING.name().equals(session.getState())
             || session.getUpdatedAt() == null
             || session.getUpdatedAt().isBefore(now.minusMinutes(SESSION_MINUTES));
 
@@ -143,16 +166,22 @@ public class WhatsappMenuBotService {
         if (step != Step.NAME && request.selectionId() == null && c.wantsHuman(text)) {
             c.startHandoff();
         } else if (expired || RESET_WORDS.contains(normalize(text)) && request.selectionId() == null) {
+            if (expired) {
+                c.afterHoursNotice();
+            }
             c.showMenu(true);
         } else {
             c.handle(step, choice, text);
         }
+        return save(session, c, now);
+    }
 
+    private ChatReply save(WhatsappSession session, Conversation c, LocalDateTime now) {
         if (c.next == Step.HUMAN) {
             if (session.getHandoffAt() == null) {
                 session.setHandoffAt(now);
             }
-            events.publishEvent(new HumanHandoffRequested(companyId, phone, session.getContactName()));
+            events.publishEvent(new HumanHandoffRequested(c.companyId, c.phone, session.getContactName()));
         } else {
             session.setHandoffAt(null);
         }
@@ -203,7 +232,10 @@ public class WhatsappMenuBotService {
                 case CONFIRM -> onConfirm(choice);
                 case CANCEL_PICK -> onCancelPick(choice);
                 case CANCEL_CONFIRM -> onCancelConfirm(choice);
-                case HUMAN -> showMenu(true);
+                case MOVE_PICK -> onMovePick(choice);
+                case MOVE_CONFIRM -> onMoveConfirm(choice);
+                case RATING_COMMENT -> onRatingComment(text);
+                case HUMAN, RATING -> showMenu(true);
             }
         }
 
@@ -234,6 +266,7 @@ public class WhatsappMenuBotService {
             buttons(hello, List.of(
                 new Option("m:book", "Agendar cita"),
                 new Option("m:list", "Mis citas"),
+                new Option("m:move", "Cambiar mi cita"),
                 new Option("m:cancel", "Cancelar cita"),
                 new Option("m:info", "Horarios y ubicación"),
                 new Option("m:human", "Hablar con un asesor")
@@ -254,6 +287,7 @@ public class WhatsappMenuBotService {
                 case "m:book" -> askService();
                 case "m:list" -> showMyAppointments();
                 case "m:cancel" -> askCancel();
+                case "m:move" -> askMove();
                 case "m:info" -> showInfo();
                 case "m:human" -> startHandoff();
                 default -> showMenu(false);
@@ -275,11 +309,138 @@ public class WhatsappMenuBotService {
         void startHandoff() {
             reset(draft);
             String hours = context().businessHours();
-            text("Listo 🙌 Le avisé al equipo de *" + context().companyName()
-                + "*. Una persona te escribirá por este chat lo antes posible."
+            Optional<LocalDateTime> closed = closedUntil();
+            text("Listo 🙌 Le avisé al equipo de *" + context().companyName() + "*. "
+                + (closed.isPresent()
+                    ? "Ahora estamos fuera del horario de atención; una persona te escribirá por este chat "
+                        + endSentence(whenOpen(closed.get(), LocalDate.now(properties.zoneId())))
+                    : "Una persona te escribirá por este chat lo antes posible.")
                 + (hours == null || hours.isBlank() ? "" : "\n\n🕒 Horario de atención: " + hours.trim())
                 + "\n\nMientras tanto no te responderé automáticamente. Si quieres volver al menú, escribe *menu*.");
             next = Step.HUMAN;
+        }
+
+        // ---- fuera de horario
+
+        Optional<LocalDateTime> closedHint;
+
+        Optional<LocalDateTime> closedUntil() {
+            if (closedHint == null) {
+                closedHint = api.closedUntil(companyId);
+            }
+            return closedHint;
+        }
+
+        /** Al empezar la conversación fuera de horario, el cliente sabe que nadie está atendiendo. */
+        void afterHoursNotice() {
+            if (staff().isPresent()) {
+                return;
+            }
+            closedUntil().ifPresent(open -> text(afterHoursText(open, LocalDate.now(properties.zoneId()))));
+        }
+
+        // ---- cambiar la cita
+
+        void askMove() {
+            List<BookedAppointment> appointments = api.upcomingAppointments(companyId, phone);
+            if (appointments.isEmpty()) {
+                text("No tienes citas programadas para cambiar.");
+                showMenu(false);
+                return;
+            }
+            if (appointments.size() == 1) {
+                onMovePick("appt:" + appointments.get(0).id());
+                return;
+            }
+            List<Option> rows = appointments.stream().limit(MAX_ROWS)
+                .map(a -> new Option("appt:" + a.id(),
+                    truncate(capitalize(DAY_TITLE.format(a.date())) + " " + hour(a.startTime()), 24),
+                    truncate(String.join(", ", a.services()) + " con " + a.employeeName(), 72)))
+                .toList();
+            list("¿Cuál cita quieres cambiar?", "Ver citas", rows);
+            next = Step.MOVE_PICK;
+        }
+
+        void onMovePick(String choice) {
+            Long id = idFrom(choice, "appt:");
+            Optional<MoveInfo> info = id == null ? Optional.empty() : api.appointmentToMove(companyId, id, phone);
+            if (info.isEmpty()) {
+                retry(this::askMove);
+                return;
+            }
+            MoveInfo m = info.get();
+            draft.setAppointmentId(m.id());
+            draft.setMoving(true);
+            draft.setMoveCatalogIds(new ArrayList<>(m.catalogIds()));
+            draft.setMoveDuration(m.durationMinutes());
+            draft.setEmployeeId(m.employeeId());
+            text("Vamos a cambiar tu cita de " + String.join(", ", m.services()) + " con " + m.employeeName()
+                + " (" + DAY_LONG.format(m.date()) + " a las " + hour(m.startTime()) + ").");
+            askDay();
+        }
+
+        void askMoveConfirm() {
+            buttons("¿Cambio tu cita para el " + DAY_LONG.format(draft.getDate()) + " a las "
+                    + hour(draft.getStartTime()) + " con " + employeeName(draft.getSlotEmployeeId()) + "?",
+                List.of(new Option("ok", "Sí, cambiarla"), new Option("no", "No")));
+            next = Step.MOVE_CONFIRM;
+        }
+
+        void onMoveConfirm(String choice) {
+            if ("no".equals(choice)) {
+                text("Listo, tu cita sigue como estaba.");
+                showMenu(false);
+                return;
+            }
+            if (!"ok".equals(choice)) {
+                retry(this::askMoveConfirm);
+                return;
+            }
+            boolean stillFree = slots(draft.getDate()).stream().anyMatch(s ->
+                s.startTime().equals(draft.getStartTime()) && s.employeeId().equals(draft.getSlotEmployeeId())
+            );
+            if (!stillFree) {
+                text("Ese horario se acaba de ocupar. Elige otro, por favor.");
+                draft.setSlotPage(0);
+                askTime();
+                return;
+            }
+            try {
+                BookedAppointment moved = api.rescheduleAppointment(
+                    companyId, draft.getAppointmentId(), phone, draft.getDate(), draft.getStartTime());
+                text("✅ Listo, tu cita quedó para el " + DAY_LONG.format(moved.date()) + " a las "
+                    + hour(moved.startTime()) + " con " + moved.employeeName() + ".");
+                showMenu(false);
+            } catch (IllegalArgumentException | ResourceNotFoundException e) {
+                text("No pude cambiar tu cita: " + e.getMessage());
+                showMenu(false);
+            }
+        }
+
+        // ---- calificación
+
+        void onRating(int score) {
+            api.rateAppointment(companyId, draft.getAppointmentId(), score);
+            if (score <= 3) {
+                text("Gracias por contarnos 🙏 Sentimos que no haya sido una gran experiencia. "
+                    + "Si quieres, escríbenos aquí qué pasó y se lo haremos saber al equipo.");
+                draft.setOptions(new ArrayList<>());
+                next = Step.RATING_COMMENT;
+            } else {
+                text("¡Gracias por tu calificación! " + "⭐".repeat(score) + " Nos alegra que te haya ido bien. "
+                    + "Cuando quieras agendar otra cita, escribe *menu*.");
+                next = Step.MENU;
+            }
+        }
+
+        void onRatingComment(String text) {
+            if (text == null || text.isBlank()) {
+                showMenu(true);
+                return;
+            }
+            api.commentRating(draft.getAppointmentId(), text);
+            text("Gracias, ya se lo pasamos al equipo. Escribe *menu* cuando quieras agendar.");
+            next = Step.MENU;
         }
 
         // ---- profesionales
@@ -452,6 +613,10 @@ public class WhatsappMenuBotService {
             String[] parts = choice.substring(5).split("\\|");
             draft.setStartTime(LocalTime.parse(parts[0]));
             draft.setSlotEmployeeId(Long.valueOf(parts[1]));
+            if (draft.isMoving()) {
+                askMoveConfirm();
+                return;
+            }
 
             Optional<ClientItem> client = api.findClientByPhone(companyId, phone);
             if (client.isPresent()) {
@@ -527,7 +692,7 @@ public class WhatsappMenuBotService {
                 ));
                 text("✅ ¡Cita agendada! " + capitalize(DAY_LONG.format(booked.date())) + " a las "
                     + hour(booked.startTime()) + " con " + booked.employeeName()
-                    + ". Si necesitas cancelarla, escribe *menu*.");
+                    + ". Si necesitas cambiarla o cancelarla, escribe *menu*.");
                 if (booked.depositRequired() != null && booked.depositRequired().signum() > 0) {
                     text(depositMessage(booked.depositRequired(), context(), booked.depositDueAt(),
                         LocalDate.now(properties.zoneId())));
@@ -621,6 +786,10 @@ public class WhatsappMenuBotService {
         }
 
         List<Slot> slots(LocalDate date) {
+            if (draft.isMoving()) {
+                return api.findSlots(companyId, date, draft.getMoveDuration(), draft.getMoveCatalogIds(),
+                    draft.getEmployeeId(), 30, draft.getAppointmentId());
+            }
             int duration = service(draft.getCatalogId()).durationMinutes();
             return api.findSlots(
                 companyId, date, duration, List.of(draft.getCatalogId()), draft.getEmployeeId(), 30
@@ -706,6 +875,70 @@ public class WhatsappMenuBotService {
             + how
             + "\nCuando lo pagues, envíanos el comprobante por este chat."
             + deadline;
+    }
+
+    /** "5", "4 estrellas", "⭐⭐⭐": la calificación de 1 a 5, o null si no lo es. */
+    static Integer ratingFrom(String text) {
+        if (text == null) {
+            return null;
+        }
+        String t = text.trim();
+        long stars = t.codePoints().filter(cp -> cp == 0x2B50 || cp == 0x1F31F).count();
+        if (stars >= 1 && stars <= 5 && t.replaceAll("[\\s\\u2B50\\uFE0F\\x{1F31F}]", "").isEmpty()) {
+            return (int) stars;
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^([1-5])(\\s*(/\\s*5|estrellas?|de 5))?[.!]?$")
+            .matcher(normalize(t));
+        return m.matches() ? Integer.parseInt(m.group(1)) : null;
+    }
+
+    /** "mañana a las 8:00 a. m.", "hoy a las 2:00 p. m.", "el lunes 14 de diciembre a las…". */
+    static String whenOpen(LocalDateTime open, LocalDate today) {
+        String day = open.toLocalDate().equals(today) ? "hoy"
+            : open.toLocalDate().equals(today.plusDays(1)) ? "mañana"
+            : "el " + DAY_LONG.format(open.toLocalDate());
+        return day + " a las " + hour(open.toLocalTime());
+    }
+
+    static String afterHoursText(LocalDateTime open, LocalDate today) {
+        return "🌙 En este momento estamos fuera del horario de atención. Volvemos "
+            + endSentence(whenOpen(open, today)) + " Igual puedes agendar, cambiar o cancelar tu cita aquí mismo.";
+    }
+
+    /** Agrega el punto final si la frase no termina ya en punto ("8:00 a. m."). */
+    static String endSentence(String s) {
+        return s.endsWith(".") ? s : s + ".";
+    }
+
+    /**
+     * Se le pide al cliente calificar su cita: la próxima respuesta con un número del 1 al 5
+     * queda guardada. No interrumpe si el cliente está en medio de otra conversación con el bot.
+     * Devuelve true si quedó esperando la calificación.
+     */
+    public boolean expectRating(Long companyId, String rawPhone, Long appointmentId) {
+        String phone = PhoneNumbers.toWhatsapp(rawPhone, properties.getDefaultCountryCode());
+        if (phone == null) {
+            return false;
+        }
+        LocalDateTime now = LocalDateTime.now(properties.zoneId());
+        WhatsappSession session = sessionRepository.findByCompanyIdAndPhone(companyId, phone)
+            .orElseGet(() -> newSession(companyId, phone));
+        boolean busy = session.getUpdatedAt() != null
+            && (Step.HUMAN.name().equals(session.getState())
+                && session.getUpdatedAt().isAfter(now.minusHours(HANDOFF_HOURS))
+                || !Step.MENU.name().equals(session.getState())
+                && !Step.RATING.name().equals(session.getState())
+                && session.getUpdatedAt().isAfter(now.minusMinutes(SESSION_MINUTES)));
+        if (busy) {
+            return false;
+        }
+        Draft draft = new Draft();
+        draft.setAppointmentId(appointmentId);
+        session.setState(Step.RATING.name());
+        session.setData(writeDraft(draft));
+        session.setUpdatedAt(now);
+        sessionRepository.save(session);
+        return true;
     }
 
     /** "quiero hablar con un asesor", "Persona", "agente por favor"... */
@@ -822,6 +1055,9 @@ public class WhatsappMenuBotService {
         d.setName(null);
         d.setSlotPage(0);
         d.setAppointmentId(null);
+        d.setMoving(false);
+        d.setMoveCatalogIds(new ArrayList<>());
+        d.setMoveDuration(0);
         d.setOptions(new ArrayList<>());
     }
 

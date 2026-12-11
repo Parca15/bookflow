@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -114,5 +115,27 @@ class WhatsappMenuBotHelpersTest {
         assertThat(info).contains("*Barbería Sol*").contains("📍 Calle 1 #2-3")
             .contains("🕒 Lunes a sábado").contains("📞 3109998877")
             .contains("• Corte · $").contains("25.000").contains("30 min");
+    }
+
+    @Test
+    void readsRatingsFromNumbersAndStars() {
+        assertThat(WhatsappMenuBotService.ratingFrom("5")).isEqualTo(5);
+        assertThat(WhatsappMenuBotService.ratingFrom(" 4 estrellas")).isEqualTo(4);
+        assertThat(WhatsappMenuBotService.ratingFrom("3/5")).isEqualTo(3);
+        assertThat(WhatsappMenuBotService.ratingFrom("⭐⭐⭐⭐")).isEqualTo(4);
+        assertThat(WhatsappMenuBotService.ratingFrom("⭐️⭐️")).isEqualTo(2);
+        assertThat(WhatsappMenuBotService.ratingFrom("6")).isNull();
+        assertThat(WhatsappMenuBotService.ratingFrom("hola")).isNull();
+        assertThat(WhatsappMenuBotService.ratingFrom("10")).isNull();
+    }
+
+    @Test
+    void afterHoursTextSaysWhenTheyOpen() {
+        LocalDate today = LocalDate.of(2026, 12, 10);
+        assertThat(WhatsappMenuBotService.afterHoursText(LocalDateTime.of(2026, 12, 11, 8, 0), today))
+            .contains("fuera del horario").contains("mañana a las 8:00 a. m. Igual")
+            .doesNotContain("..");
+        assertThat(WhatsappMenuBotService.whenOpen(LocalDateTime.of(2026, 12, 14, 9, 30), today))
+            .isEqualTo("el lunes 14 de diciembre a las 9:30 a. m.");
     }
 }

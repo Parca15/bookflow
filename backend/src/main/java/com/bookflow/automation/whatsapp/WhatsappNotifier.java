@@ -50,7 +50,7 @@ public class WhatsappNotifier {
             return false;
         }
         // Se consume siempre, aunque el aviso al cliente esté apagado, para no dejar marcas viejas.
-        boolean cancelledByClient = type == AppointmentEventType.CANCELLED
+        boolean cancelledByClient = (type == AppointmentEventType.CANCELLED || type == AppointmentEventType.RESCHEDULED)
             && selfServiceCancellations.consume(payload.appointment().id());
         boolean sent = notifyClient(integration, type, payload, cancelledByClient);
         return notifyEmployee(integration, type, payload, previousEmployee) | sent;
@@ -63,7 +63,9 @@ public class WhatsappNotifier {
                 // Si la cita la agendó el propio cliente por el bot, el bot ya le confirmó.
                 && !"WHATSAPP".equals(payload.appointment().source())
                 ? WhatsappMessages.created(payload, integration.isBotEnabled()) : null;
-            case RESCHEDULED -> integration.isNotifyRescheduled() ? WhatsappMessages.rescheduled(payload) : null;
+            // Si la movió el propio cliente desde el bot, el bot ya se lo confirmó.
+            case RESCHEDULED -> integration.isNotifyRescheduled() && !cancelledByClient
+                ? WhatsappMessages.rescheduled(payload) : null;
             // Se canceló sola por no pagar el abono: siempre se le explica al cliente.
             case CANCELLED -> selfServiceCancellations.consumeUnpaidDeposit(payload.appointment().id())
                 ? WhatsappMessages.cancelledUnpaidDeposit(payload, integration.isBotEnabled())

@@ -466,6 +466,8 @@ export default function SettingsPage() {
                   </select>
                 </div>
                 <Toggle label="Bot de reservas" hint="Responde con menús para agendar, ver y cancelar citas por WhatsApp. Si escribe un empleado (con su teléfono registrado), le muestra sus citas de hoy, mañana y la semana." checked={prefs.botEnabled} onChange={setPref('botEnabled')} />
+                <Toggle label="Pedir calificación después de la cita" hint="Al completar la cita, el bot le pide al cliente una nota del 1 al 5. Las ves en Reportes." checked={prefs.askRating} onChange={setPref('askRating')} disabled={!prefs.botEnabled} />
+                <Toggle label="Avisar cuando escriben fuera de horario" hint="Según los horarios de los empleados: el bot dice que no hay nadie atendiendo y cuándo abren." checked={prefs.afterHoursNotice} onChange={setPref('afterHoursNotice')} disabled={!prefs.botEnabled} />
               </div>
               <div className="flex justify-end mt-4">
                 <button type="button" className="btn-primary" onClick={savePrefs} disabled={savingPrefs}>
