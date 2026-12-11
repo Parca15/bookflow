@@ -26,6 +26,12 @@ public class TenantFilter extends OncePerRequestFilter {
     private static final Pattern COMPANY_ID_PATTERN =
         Pattern.compile("/api/v1/companies/(\\d+)");
 
+    // Gestión de la empresa en sí (ver, editar, desactivar, activar, borrar). Esas rutas
+    // ya exigen SUPER_ADMIN (o ADMIN de la propia empresa) con @PreAuthorize; el SUPER_ADMIN
+    // pertenece a una empresa, pero administra todas, así que aquí no se le restringe.
+    private static final Pattern COMPANY_ADMIN_PATTERN =
+        Pattern.compile("^/api/v1/companies/\\d+(/permanent|/activate)?/?$");
+
     private static final Pattern APPOINTMENT_COMPANY_PATTERN =
         Pattern.compile("/api/v1/appointments/company/(\\d+)");
 
@@ -91,6 +97,11 @@ public class TenantFilter extends OncePerRequestFilter {
             return;
         }
 
+        if (isSuperAdmin(user) && COMPANY_ADMIN_PATTERN.matcher(path).matches()) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         Long requestCompanyId = extractCompanyIdFromPath(path);
 
         if (requestCompanyId != null && !requestCompanyId.equals(userCompanyId)) {
@@ -104,6 +115,12 @@ public class TenantFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private static boolean isSuperAdmin(User user) {
+        return user.getRole() != null
+            && user.getRole().getLevel() != null
+            && user.getRole().getLevel() >= 100;
     }
 
     private Long extractCompanyIdFromPath(String path) {

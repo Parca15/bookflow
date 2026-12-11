@@ -106,4 +106,49 @@ class TenantFilterTest {
         org.mockito.Mockito.verify(userRepository, org.mockito.Mockito.never())
             .findByEmailWithRole(org.mockito.ArgumentMatchers.anyString());
     }
+
+    private void loginAsSuperAdminOfCompany2() {
+        Company company = new Company();
+        company.setId(2L);
+        com.bookflow.auth.entity.Role role = new com.bookflow.auth.entity.Role();
+        role.setLevel(100);
+        User user = new User();
+        user.setEmail("root@empresa2.com");
+        user.setCompany(company);
+        user.setRole(role);
+        when(userRepository.findByEmailWithRole("root@empresa2.com")).thenReturn(Optional.of(user));
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken("root@empresa2.com", null, List.of()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/api/v1/companies/1",
+        "/api/v1/companies/1/permanent",
+        "/api/v1/companies/1/activate"
+    })
+    void super_admin_manages_other_companies(String path) throws Exception {
+        loginAsSuperAdminOfCompany2();
+        MockHttpServletRequest request = new MockHttpServletRequest("DELETE", path);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, response, chain);
+        assertEquals(200, response.getStatus());
+        assertNotNull(chain.getRequest(), "la petición debe seguir su curso");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/api/v1/companies/1/clients",
+        "/api/v1/companies/1/payments/appointment/5"
+    })
+    void super_admin_still_blocked_from_other_company_data(String path) throws Exception {
+        loginAsSuperAdminOfCompany2();
+        assertEquals(403, run(path).getStatus());
+    }
+
+    @org.junit.jupiter.api.Test
+    void admin_cannot_manage_other_company() throws Exception {
+        assertEquals(403, run("/api/v1/companies/1/permanent").getStatus());
+    }
 }
