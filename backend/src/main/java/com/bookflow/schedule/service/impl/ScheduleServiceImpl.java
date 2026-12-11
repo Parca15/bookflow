@@ -44,6 +44,8 @@ public class ScheduleServiceImpl implements ScheduleService {
             request.getEndTime()
         );
 
+        validateNoOverlap(employeeId, request.getDayOfWeek(), request.getStartTime(), request.getEndTime(), null);
+
         Schedule schedule = scheduleMapper.toEntity(request);
 
         schedule.setEmployee(employee);
@@ -108,6 +110,14 @@ public class ScheduleServiceImpl implements ScheduleService {
             request.getEndTime()
         );
 
+        validateNoOverlap(
+            schedule.getEmployee().getId(),
+            request.getDayOfWeek(),
+            request.getStartTime(),
+            request.getEndTime(),
+            schedule.getId()
+        );
+
         scheduleMapper.updateEntity(request, schedule);
 
         schedule = scheduleRepository.save(schedule);
@@ -159,6 +169,26 @@ public class ScheduleServiceImpl implements ScheduleService {
         if (!startTime.isBefore(endTime)) {
             throw new IllegalArgumentException(
                 "La hora de inicio debe ser anterior a la hora de finalización."
+            );
+        }
+    }
+
+    /** Dos horarios del mismo empleado y día no pueden cruzarse (8-19 y 10-12, por ejemplo). */
+    private void validateNoOverlap(
+        Long employeeId,
+        com.bookflow.schedule.entity.ScheduleDay day,
+        java.time.LocalTime startTime,
+        java.time.LocalTime endTime,
+        Long ignoreId
+    ) {
+        boolean overlaps = scheduleRepository
+            .findAllByEmployeeIdAndDayOfWeekAndStatus(employeeId, day, ScheduleStatus.ACTIVE)
+            .stream()
+            .filter(other -> ignoreId == null || !ignoreId.equals(other.getId()))
+            .anyMatch(other -> startTime.isBefore(other.getEndTime()) && endTime.isAfter(other.getStartTime()));
+        if (overlaps) {
+            throw new IllegalArgumentException(
+                "Ese horario se cruza con otro del mismo día. Edita o elimina el que ya existe."
             );
         }
     }

@@ -41,7 +41,7 @@ public class PromotionServiceImpl implements PromotionService {
             .orElseThrow(() -> new ResourceNotFoundException("No se encontró la empresa con id: " + companyId));
 
         if (request.getCode() != null
-            && promotionRepository.findByCompanyIdAndCode(companyId, request.getCode()).isPresent()) {
+            && promotionRepository.findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(companyId, request.getCode().trim()).isPresent()) {
             throw new ResourceAlreadyExistsException("Ya existe una promoción con ese código.");
         }
 
@@ -52,7 +52,7 @@ public class PromotionServiceImpl implements PromotionService {
         promotion.setType(request.getType());
         promotion.setDiscountType(request.getDiscountType());
         promotion.setDiscountValue(request.getDiscountValue());
-        promotion.setCode(request.getCode());
+        promotion.setCode(normalizeCode(request.getCode()));
         promotion.setStartDate(request.getStartDate());
         promotion.setEndDate(request.getEndDate());
         promotion.setMinPurchase(request.getMinPurchase());
@@ -76,6 +76,13 @@ public class PromotionServiceImpl implements PromotionService {
         validateRules(promotion);
         promotion = promotionRepository.save(promotion);
         return promotionMapper.toResponse(promotion);
+    }
+
+    private static String normalizeCode(String code) {
+        if (code == null || code.isBlank()) {
+            return null;
+        }
+        return code.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     /** Reglas que no caben en las anotaciones porque dependen de varios campos. */
@@ -106,11 +113,11 @@ public class PromotionServiceImpl implements PromotionService {
         if (request.getDiscountValue() != null) promotion.setDiscountValue(request.getDiscountValue());
 
         if (request.getCode() != null) {
-            if (!request.getCode().equals(promotion.getCode())
-                && promotionRepository.findByCompanyIdAndCode(companyId, request.getCode()).isPresent()) {
+            if (!request.getCode().trim().equalsIgnoreCase(String.valueOf(promotion.getCode()))
+                && promotionRepository.findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(companyId, request.getCode().trim()).isPresent()) {
                 throw new ResourceAlreadyExistsException("Ya existe una promoción con ese código.");
             }
-            promotion.setCode(request.getCode());
+            promotion.setCode(normalizeCode(request.getCode()));
         }
 
         if (request.getStartDate() != null) promotion.setStartDate(request.getStartDate());
@@ -164,7 +171,7 @@ public class PromotionServiceImpl implements PromotionService {
     @Override
     @Transactional(readOnly = true)
     public PromotionResponse findByCode(Long companyId, String code) {
-        return promotionMapper.toResponse(promotionRepository.findByCompanyIdAndCode(companyId, code)
+        return promotionMapper.toResponse(promotionRepository.findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(companyId, code == null ? null : code.trim())
             .orElseThrow(() -> new ResourceNotFoundException("No se encontró una promoción con el código: " + code)));
     }
 
@@ -177,7 +184,7 @@ public class PromotionServiceImpl implements PromotionService {
 
     @Override
     public Promotion findEntityByCode(Long companyId, String code) {
-        return promotionRepository.findByCompanyIdAndCode(companyId, code)
+        return promotionRepository.findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(companyId, code == null ? null : code.trim())
             .orElseThrow(() -> new ResourceNotFoundException(
                 "No se encontró una promoción con el código: " + code));
     }

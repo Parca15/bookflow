@@ -1,5 +1,6 @@
 package com.bookflow.client.dto.request;
 
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -18,12 +19,14 @@ public class CreateClientRequest {
 
     @NotBlank
     @Size(max = 20)
+    @Pattern(regexp = "^(CC|CE|NIT|PASSPORT|TI|RUT)$", message = "Tipo de documento no válido.")
     private String documentType;
 
     @Size(max = 30)
     private String documentNumber;
 
     @Size(max = 30)
+    @Pattern(regexp = "^$|^[0-9+()\\-\\s]{7,30}$", message = "El teléfono solo puede tener números, espacios, +, - y paréntesis.")
     private String phone;
 
     @Email

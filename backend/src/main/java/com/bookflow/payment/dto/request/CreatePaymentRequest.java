@@ -13,7 +13,7 @@ public class CreatePaymentRequest {
     @NotNull
     @DecimalMin(
         value = "0.01",
-        message = "El valor del abono debe ser mayor que cero."
+        message = "El valor del pago debe ser mayor que cero."
     )
     private BigDecimal amount;
 

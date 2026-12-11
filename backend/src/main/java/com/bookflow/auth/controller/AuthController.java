@@ -29,6 +29,8 @@ public class AuthController {
     private final AuthService authService;
     private final CurrentUserService currentUserService;
     private final SessionCookie sessionCookie;
+    private final com.bookflow.auth.security.JwtTokenProvider jwtTokenProvider;
+    private final com.bookflow.auth.security.RevokedTokens revokedTokens;
 
     /**
      * Mientras sea false (lo normal), el JWT solo viaja en la cookie HttpOnly y no
@@ -70,7 +72,12 @@ public class AuthController {
 
     /** Cierra la sesión borrando la cookie. Es pública: sin sesión no hace nada. */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout() {
+    public ResponseEntity<Void> logout(jakarta.servlet.http.HttpServletRequest request) {
+        // La cookie copiada antes de cerrar sesión deja de servir.
+        String token = SessionCookie.read(request);
+        if (token != null && jwtTokenProvider.validateToken(token)) {
+            revokedTokens.revoke(token, jwtTokenProvider.getExpirationMillis(token));
+        }
         return ResponseEntity.noContent()
             .header(HttpHeaders.SET_COOKIE, sessionCookie.clear())
             .build();

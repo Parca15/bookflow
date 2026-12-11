@@ -11,6 +11,11 @@ spring:
       # algo lento con la CPU del plan gratis de Render.
       minimum-idle: 0
       idle-timeout: 300000
+      data-source-properties:
+        # Durante un despliegue con migración, la instancia vieja tenía consultas
+        # preparadas sobre la tabla anterior y fallaba con "cached plan must not change
+        # result type" (pagos con error 500 unos minutos). Así el driver la vuelve a preparar.
+        autosave: conservative
   jpa:
     hibernate:
       ddl-auto: validate

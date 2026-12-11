@@ -1,5 +1,6 @@
 package com.bookflow.catalog.dto.request;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -24,6 +25,7 @@ public class UpdateCatalogRequest {
 
     @NotNull
     @Positive
+    @Max(value = 720, message = "La duración no puede superar 12 horas.")
     private Integer durationMinutes;
 
     /** Exige abono al agendar. Si viene vacío se toma como false. */

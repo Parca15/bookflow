@@ -137,6 +137,11 @@ public class AppointmentValidator {
                 "La fecha de la cita no puede ser anterior a hoy."
             );
         }
+        if (appointmentDate.isAfter(LocalDate.now().plusYears(1))) {
+            throw new IllegalArgumentException(
+                "La cita no puede agendarse con más de un año de anticipación."
+            );
+        }
     }
 
     public void validateTimeRange(LocalTime startTime, LocalTime endTime) {

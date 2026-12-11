@@ -261,9 +261,10 @@ public class AppointmentServiceImpl implements AppointmentService {
         // Solo se revisa si el empleado hace esos servicios cuando cambian, para que
         // una cita de antes se pueda seguir editando (por ejemplo, la hora o las notas).
         Long currentEmployeeId = appointment.getEmployee() == null ? null : appointment.getEmployee().getId();
+        boolean servicesChanged =
+            !catalogIdSet(appointment).equals(catalogIdSet(request.getServices()));
         boolean checkServices =
-            !Objects.equals(currentEmployeeId, request.getEmployeeId())
-                || !catalogIdSet(appointment).equals(catalogIdSet(request.getServices()));
+            !Objects.equals(currentEmployeeId, request.getEmployeeId()) || servicesChanged;
 
         Booking booking = validateBooking(
             companyId,
@@ -291,6 +292,9 @@ public class AppointmentServiceImpl implements AppointmentService {
             );
         }
         validateTotalCoversPaid(companyId, appointment, subtotal);
+        if (servicesChanged) {
+            validateDepositCoveredAfterChange(companyId, appointment);
+        }
 
         return responseBuilder.build(appointmentRepository.save(appointment));
     }
@@ -344,11 +348,9 @@ public class AppointmentServiceImpl implements AppointmentService {
     public void cancel(Long companyId, Long id) {
         Appointment appointment = lookup.findAppointment(id, companyId);
 
-        validator.validateStatus(
-            appointment,
-            AppointmentStatus.SCHEDULED,
-            AppointmentStatus.COMPLETED
-        );
+        // Una cita completada ya se atendió: no se cancela (si se anuló su pago,
+        // vuelve a programada y entonces sí).
+        validator.validateStatus(appointment, AppointmentStatus.SCHEDULED);
 
         // Con dinero recibido (pago o abono) la cita ya no se cancela: se perdería
         // el registro de ese dinero en la caja y en los reportes.
@@ -378,6 +380,25 @@ public class AppointmentServiceImpl implements AppointmentService {
         BigDecimal total = subtotal.subtract(discount).max(BigDecimal.ZERO);
         if (total.compareTo(paid) < 0) {
             throw new IllegalArgumentException(TOTAL_BELOW_PAID);
+        }
+    }
+
+    /**
+     * Si al cambiar los servicios la cita pasa a exigir un abono, lo ya pagado debe
+     * cubrirlo: si no, se saltaría la regla del abono obligatorio al agendar.
+     */
+    private void validateDepositCoveredAfterChange(Long companyId, Appointment appointment) {
+        BigDecimal required = AppointmentResponseBuilder.calculateRequiredDeposit(appointment);
+        if (required == null || required.signum() <= 0) {
+            return;
+        }
+        BigDecimal paid = paymentService.calculateTotalPaid(companyId, appointment.getId());
+        if (paid == null || paid.compareTo(required) < 0) {
+            throw new IllegalArgumentException(
+                "Con estos servicios la cita exige un abono de "
+                    + com.bookflow.common.util.Money.format(required)
+                    + ". Registra el abono antes de cambiar los servicios."
+            );
         }
     }
 
