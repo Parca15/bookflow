@@ -74,7 +74,7 @@ export default function DayPanel({ selectedDate, selectedDayApts, clientMap, onO
                 // "Completar" solo desde la hora de la cita (al crearla no tiene sentido) y
                 // "Cancelar" solo si no hay dinero recibido. Al pagar todo se completa sola.
                 const showComplete = apt.status === 'SCHEDULED' && hasStarted(apt)
-                const showCancel = (apt.status === 'SCHEDULED' || apt.status === 'COMPLETED') && !withMoney
+                const showCancel = apt.status === 'SCHEDULED' && !withMoney
                 return (
                   <div
                     key={apt.id}

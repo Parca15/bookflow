@@ -62,6 +62,21 @@ public class JwtTokenProvider {
         return claims.getSubject();
     }
 
+    /** Momento en que vence el token, o 0 si no es válido. */
+    public long getExpirationMillis(String token) {
+        try {
+            return Jwts.parser()
+                .verifyWith(getSigningKey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload()
+                .getExpiration()
+                .getTime();
+        } catch (JwtException | IllegalArgumentException e) {
+            return 0L;
+        }
+    }
+
     public boolean validateToken(String token) {
         try {
             Jwts.parser()

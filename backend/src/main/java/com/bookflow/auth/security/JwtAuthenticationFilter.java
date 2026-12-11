@@ -24,6 +24,7 @@ public class JwtAuthenticationFilter
 
     private final JwtTokenProvider jwtTokenProvider;
     private final UserDetailsServiceImpl userDetailsService;
+    private final RevokedTokens revokedTokens;
 
     @Override
     protected void doFilterInternal(
@@ -35,7 +36,8 @@ public class JwtAuthenticationFilter
         String jwt = getJwtFromRequest(request);
 
         if (StringUtils.hasText(jwt) &&
-            jwtTokenProvider.validateToken(jwt)) {
+            jwtTokenProvider.validateToken(jwt) &&
+            !revokedTokens.isRevoked(jwt)) {
 
             String email =
                 jwtTokenProvider.getEmailFromToken(jwt);

@@ -2,6 +2,7 @@ package com.bookflow.expense.dto.request;
 
 import com.bookflow.expense.entity.ExpenseCategory;
 import com.bookflow.payment.entity.PaymentMethod;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -24,5 +25,6 @@ public class CreateExpenseRequest {
     @NotNull
     private PaymentMethod paymentMethod;
 
+    @Size(max = 500, message = "La descripción no puede superar 500 caracteres.")
     private String description;
 }

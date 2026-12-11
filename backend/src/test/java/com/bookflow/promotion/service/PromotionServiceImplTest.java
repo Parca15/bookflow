@@ -80,7 +80,7 @@ class PromotionServiceImplTest {
     @Test
     void create_success_setsActiveStatusAndZeroUses() {
         when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
-        when(promotionRepository.findByCompanyIdAndCode(1L, "BF20")).thenReturn(Optional.empty());
+        when(promotionRepository.findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(1L, "BF20")).thenReturn(Optional.empty());
         when(promotionRepository.save(any(Promotion.class))).thenAnswer(inv -> inv.getArgument(0));
 
         promotionService.create(1L, request);
@@ -95,6 +95,20 @@ class PromotionServiceImplTest {
     }
 
     @Test
+    void create_normalizesCodeToUpperCase() {
+        request.setCode("  bf20 ");
+        when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
+        when(promotionRepository.findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(1L, "bf20")).thenReturn(Optional.empty());
+        when(promotionRepository.save(any(Promotion.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        promotionService.create(1L, request);
+
+        ArgumentCaptor<Promotion> captor = ArgumentCaptor.forClass(Promotion.class);
+        verify(promotionRepository).save(captor.capture());
+        assertEquals("BF20", captor.getValue().getCode());
+    }
+
+    @Test
     void create_companyNotFound_throws() {
         when(companyRepository.findById(1L)).thenReturn(Optional.empty());
 
@@ -105,7 +119,7 @@ class PromotionServiceImplTest {
     @Test
     void create_duplicateCode_throws() {
         when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
-        when(promotionRepository.findByCompanyIdAndCode(1L, "BF20"))
+        when(promotionRepository.findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(1L, "BF20"))
             .thenReturn(Optional.of(new Promotion()));
 
         assertThrows(ResourceAlreadyExistsException.class, () -> promotionService.create(1L, request));
@@ -116,7 +130,7 @@ class PromotionServiceImplTest {
     void create_serviceFromOtherCompany_throws() {
         request.setServiceIds(List.of(5L));
         when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
-        when(promotionRepository.findByCompanyIdAndCode(1L, "BF20")).thenReturn(Optional.empty());
+        when(promotionRepository.findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(1L, "BF20")).thenReturn(Optional.empty());
         when(catalogRepository.findById(5L)).thenReturn(Optional.of(catalogOf(5L, 2L)));
 
         assertThrows(IllegalArgumentException.class, () -> promotionService.create(1L, request));
@@ -127,7 +141,7 @@ class PromotionServiceImplTest {
     void create_withOwnServices_attachesThem() {
         request.setServiceIds(List.of(5L));
         when(companyRepository.findById(1L)).thenReturn(Optional.of(company));
-        when(promotionRepository.findByCompanyIdAndCode(1L, "BF20")).thenReturn(Optional.empty());
+        when(promotionRepository.findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(1L, "BF20")).thenReturn(Optional.empty());
         when(catalogRepository.findById(5L)).thenReturn(Optional.of(catalogOf(5L, 1L)));
         when(promotionRepository.save(any(Promotion.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -152,7 +166,7 @@ class PromotionServiceImplTest {
 
         promotionService.update(1L, 10L, update);
 
-        verify(promotionRepository, never()).findByCompanyIdAndCode(any(), any());
+        verify(promotionRepository, never()).findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(any(), any());
         assertEquals("Nuevo nombre", existing.getName());
     }
 
@@ -162,7 +176,7 @@ class PromotionServiceImplTest {
         existing.setId(10L);
         existing.setCode("OLD");
         when(promotionRepository.findByIdAndCompanyId(10L, 1L)).thenReturn(Optional.of(existing));
-        when(promotionRepository.findByCompanyIdAndCode(1L, "BF20"))
+        when(promotionRepository.findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(1L, "BF20"))
             .thenReturn(Optional.of(new Promotion()));
 
         UpdatePromotionRequest update = new UpdatePromotionRequest();

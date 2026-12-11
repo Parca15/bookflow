@@ -134,10 +134,10 @@ describe('DayPanel', () => {
     expect(onOpenCouponModal).toHaveBeenCalledWith(apt)
   })
 
-  it('only offers cancel for completed appointments', () => {
+  it('offers neither Completar nor Cancelar for completed appointments', () => {
     renderPanel({ selectedDayApts: [{ ...scheduled, status: 'COMPLETED' }] })
     expect(screen.queryByRole('button', { name: /Completar/ })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Cancelar/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Cancelar/ })).not.toBeInTheDocument()
   })
 
   it('does not offer Completar before the appointment starts', () => {

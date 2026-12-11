@@ -579,6 +579,51 @@ class AppointmentServiceImplTest {
     }
 
     @Test
+    void cancel_fromCompleted_throws() {
+        Appointment a = existing(AppointmentStatus.COMPLETED, LocalTime.of(10, 0), LocalTime.of(10, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        when(paymentService.calculateTotalPaid(COMPANY_ID, 99L)).thenReturn(java.math.BigDecimal.ZERO);
+
+        assertThrows(IllegalArgumentException.class, () -> appointmentService.cancel(COMPANY_ID, 99L));
+        assertEquals(AppointmentStatus.COMPLETED, a.getStatus());
+    }
+
+    @Test
+    void update_toServiceWithDeposit_withoutDeposit_throws() {
+        requireDeposit("20000");
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0), LocalTime.of(9, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date)).thenReturn(List.of(a));
+        when(paymentService.calculateTotalPaid(COMPANY_ID, 99L)).thenReturn(BigDecimal.ZERO);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.update(COMPANY_ID, 99L, updateRequest(LocalTime.of(10, 0))));
+        assertTrue(ex.getMessage().contains("exige un abono"));
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void update_toServiceWithDeposit_alreadyPaid_saves() {
+        requireDeposit("20000");
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0), LocalTime.of(9, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date)).thenReturn(List.of(a));
+        when(paymentService.calculateTotalPaid(COMPANY_ID, 99L)).thenReturn(new BigDecimal("20000"));
+
+        appointmentService.update(COMPANY_ID, 99L, updateRequest(LocalTime.of(10, 0)));
+
+        verify(appointmentRepository).save(a);
+    }
+
+    @Test
+    void create_moreThanAYearAhead_throws() {
+        CreateAppointmentRequest req = request(LocalTime.of(10, 0));
+        req.setAppointmentDate(LocalDate.now().plusYears(1).plusDays(1));
+
+        assertThrows(IllegalArgumentException.class, () -> appointmentService.create(COMPANY_ID, req));
+    }
+
+    @Test
     void cancel_fromCancelled_throws() {
         Appointment a = existing(AppointmentStatus.CANCELLED, LocalTime.of(10, 0), LocalTime.of(10, 30));
         when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));

@@ -106,6 +106,7 @@ public class WhatsappMenuBotService {
         Long slotEmployeeId;
         String name;
         int slotPage;
+        int servicePage;
         Long appointmentId;
         // Cambiar una cita: mismos servicios y profesional, otro día u hora.
         boolean moving;
@@ -284,7 +285,10 @@ public class WhatsappMenuBotService {
                 return;
             }
             switch (choice) {
-                case "m:book" -> askService();
+                case "m:book" -> {
+                    draft.setServicePage(0);
+                    askService();
+                }
                 case "m:list" -> showMyAppointments();
                 case "m:cancel" -> askCancel();
                 case "m:move" -> askMove();
@@ -492,16 +496,39 @@ public class WhatsappMenuBotService {
                 return;
             }
             draft.setCatalogId(null);
-            List<Option> rows = services.stream().limit(MAX_ROWS)
+            // WhatsApp muestra hasta 10 filas: con más servicios se pagina con "Más servicios".
+            boolean paged = services.size() > MAX_ROWS;
+            int perPage = paged ? MAX_ROWS - 1 : MAX_ROWS;
+            int from = draft.getServicePage() * perPage;
+            if (from >= services.size()) {
+                from = 0;
+                draft.setServicePage(0);
+            }
+            List<Option> rows = new ArrayList<>();
+            services.stream().skip(from).limit(perPage)
                 .map(s -> new Option("svc:" + s.id(), s.name(),
                     money(s.price()) + " · " + s.durationMinutes() + " min"
                         + (hasDeposit(s) ? " · abono " + money(s.depositAmount()) : "")))
-                .toList();
+                .forEach(rows::add);
+            if (paged) {
+                boolean last = from + perPage >= services.size();
+                rows.add(last
+                    ? new Option("svc:more", "Ver los primeros", "Volver al inicio de la lista")
+                    : new Option("svc:more", "Más servicios", "Ver el resto de servicios"));
+            }
             list("¿Qué servicio quieres?", "Ver servicios", rows);
             next = Step.SERVICE;
         }
 
         void onService(String choice) {
+            if ("svc:more".equals(choice)) {
+                List<ServiceItem> services = context().services();
+                int perPage = MAX_ROWS - 1;
+                int nextFrom = (draft.getServicePage() + 1) * perPage;
+                draft.setServicePage(nextFrom >= services.size() ? 0 : draft.getServicePage() + 1);
+                askService();
+                return;
+            }
             Long id = idFrom(choice, "svc:");
             if (id == null || context().services().stream().noneMatch(s -> s.id().equals(id))) {
                 retry(this::askService);
@@ -1054,6 +1081,7 @@ public class WhatsappMenuBotService {
         d.setSlotEmployeeId(null);
         d.setName(null);
         d.setSlotPage(0);
+        d.setServicePage(0);
         d.setAppointmentId(null);
         d.setMoving(false);
         d.setMoveCatalogIds(new ArrayList<>());

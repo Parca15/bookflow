@@ -286,9 +286,9 @@ export default function ReportsPage() {
               </>
             ) : (
               <>
-                <Users className="w-5 h-5 mx-auto text-amber-500 mb-1" />
-                <p className="text-2xl font-bold text-amber-600">{r?.noShowAppointments ?? 0}</p>
-                <p className="text-xs text-gray-500">No asistieron</p>
+                <Calendar className="w-5 h-5 mx-auto text-amber-500 mb-1" />
+                <p className="text-2xl font-bold text-amber-600">{r?.scheduledAppointments ?? 0}</p>
+                <p className="text-xs text-gray-500">Por atender</p>
               </>
             )}
           </div>

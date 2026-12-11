@@ -1,6 +1,7 @@
 package com.bookflow.appointment.dto.request;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -24,6 +25,7 @@ public class UpdateAppointmentRequest {
     @NotNull
     private LocalTime startTime;
 
+    @Size(max = 1000, message = "Las notas no pueden superar 1000 caracteres.")
     private String notes;
 
     @Valid

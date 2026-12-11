@@ -17,7 +17,8 @@ public interface PromotionRepository
         PromotionStatus status
     );
 
-    Optional<Promotion> findByCompanyIdAndCode(
+    /** Los códigos no distinguen mayúsculas: "verano20" y "VERANO20" son el mismo cupón. */
+    Optional<Promotion> findFirstByCompanyIdAndCodeIgnoreCaseOrderByIdAsc(
         Long companyId,
         String code
     );

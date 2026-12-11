@@ -94,7 +94,7 @@ public class PaymentServiceImpl
         if (newTotal.compareTo(totalAfterCoupon) > 0) {
 
             throw new IllegalArgumentException(
-                "El abono supera el saldo pendiente de la cita."
+                "El valor supera el saldo pendiente de la cita."
             );
         }
 
@@ -217,7 +217,7 @@ public class PaymentServiceImpl
             )
             .orElseThrow(() ->
                 new ResourceNotFoundException(
-                    "No se encontró el abono con id: "
+                    "No se encontró el pago con id: "
                         + paymentId
                 )
             );
