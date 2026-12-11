@@ -11,6 +11,7 @@ import com.bookflow.payment.entity.PaymentMethod;
 import com.bookflow.payment.repository.PaymentRepository;
 import com.bookflow.report.dto.response.DailyReportResponse;
 import com.bookflow.report.dto.response.DashboardSummaryResponse;
+import com.bookflow.client.repository.ClientRepository;
 import com.bookflow.report.dto.response.MonthlyReportResponse;
 import com.bookflow.report.service.ReportService;
 import com.bookflow.cash.entity.CashRegister;
@@ -36,6 +37,7 @@ public class ReportServiceImpl implements ReportService {
     private final PaymentRepository paymentRepository;
     private final ExpenseRepository expenseRepository;
     private final CashRegisterRepository cashRegisterRepository;
+    private final ClientRepository clientRepository;
 
     @Override
     public DailyReportResponse getDailyReport(Long companyId, LocalDate date) {
@@ -98,6 +100,11 @@ public class ReportServiceImpl implements ReportService {
         calculateNetResult(response);
         fillDailyBreakdown(response, startDate, endDate, appointments, allPayments, allExpenses);
         fillTopServicesMonthly(response, appointments);
+        response.setNewClients((int) clientRepository.countCreatedBetween(
+            companyId,
+            startDate.atStartOfDay(),
+            endDate.plusDays(1).atStartOfDay()
+        ));
 
         return response;
     }

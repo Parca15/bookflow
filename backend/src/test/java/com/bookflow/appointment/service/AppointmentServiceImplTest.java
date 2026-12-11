@@ -421,6 +421,43 @@ class AppointmentServiceImplTest {
     }
 
     @Test
+    void update_completedAppointment_throws() {
+        Appointment a = existing(AppointmentStatus.COMPLETED, LocalTime.of(9, 0), LocalTime.of(9, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.update(COMPANY_ID, 99L, updateRequest(LocalTime.of(10, 0))));
+        assertEquals(AppointmentServiceImpl.CANNOT_EDIT_COMPLETED, ex.getMessage());
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void update_newTotalBelowPaid_throws() {
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0), LocalTime.of(9, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date)).thenReturn(List.of(a));
+        // Ya pagó 80.000 y el nuevo servicio cuesta 50.000
+        when(paymentService.calculateTotalPaid(COMPANY_ID, 99L)).thenReturn(new BigDecimal("80000"));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.update(COMPANY_ID, 99L, updateRequest(LocalTime.of(10, 0))));
+        assertEquals(AppointmentServiceImpl.TOTAL_BELOW_PAID, ex.getMessage());
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    void update_paidAmountCoveredByNewTotal_saves() {
+        Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0), LocalTime.of(9, 30));
+        when(appointmentRepository.findByIdAndCompanyId(99L, COMPANY_ID)).thenReturn(Optional.of(a));
+        when(appointmentRepository.findAllByEmployeeIdAndAppointmentDate(20L, date)).thenReturn(List.of(a));
+        when(paymentService.calculateTotalPaid(COMPANY_ID, 99L)).thenReturn(new BigDecimal("20000"));
+
+        appointmentService.update(COMPANY_ID, 99L, updateRequest(LocalTime.of(10, 0)));
+
+        verify(appointmentRepository).save(a);
+    }
+
+    @Test
     void update_overlapWithAnotherAppointment_throws() {
         Appointment a = existing(AppointmentStatus.SCHEDULED, LocalTime.of(9, 0), LocalTime.of(9, 30));
         Appointment other = existing(AppointmentStatus.SCHEDULED, LocalTime.of(10, 0), LocalTime.of(10, 30));
@@ -550,6 +587,27 @@ class AppointmentServiceImplTest {
     }
 
     // ---------- coupons ----------
+
+    @Test
+    void applyCoupon_percentageOver100_isCappedAtSubtotal() {
+        Appointment a = appointmentWithSubtotal("25000");
+        coupon(7L, DiscountType.PERCENTAGE, "150");
+
+        appointmentService.applyCoupon(COMPANY_ID, 99L, couponRequest("CODE7"));
+
+        assertEquals(0, new BigDecimal("25000").compareTo(a.getCouponDiscountAmount()));
+    }
+
+    @Test
+    void applyCoupon_leavingTotalBelowPaid_throws() {
+        appointmentWithSubtotal("25000");
+        coupon(8L, DiscountType.FIXED, "10000");
+        when(paymentService.calculateTotalPaid(COMPANY_ID, 99L)).thenReturn(new BigDecimal("25000"));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+            () -> appointmentService.applyCoupon(COMPANY_ID, 99L, couponRequest("CODE8")));
+        assertEquals(AppointmentServiceImpl.TOTAL_BELOW_PAID, ex.getMessage());
+    }
 
     @Test
     void applyCoupon_percentage_calculatesDiscountAndCountsUse() {

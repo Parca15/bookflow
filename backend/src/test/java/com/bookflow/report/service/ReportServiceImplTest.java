@@ -40,6 +40,7 @@ class ReportServiceImplTest {
     @Mock private PaymentRepository paymentRepository;
     @Mock private ExpenseRepository expenseRepository;
     @Mock private CashRegisterRepository cashRegisterRepository;
+    @Mock private com.bookflow.client.repository.ClientRepository clientRepository;
     @InjectMocks private ReportServiceImpl reportService;
 
     private Appointment appointment;

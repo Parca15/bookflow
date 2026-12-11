@@ -87,7 +87,7 @@ class AuthServiceImplTest {
             .thenReturn(Optional.of(company));
         when(roleRepository.findById(2L))
             .thenReturn(Optional.of(adminRole));
-        when(userRepository.existsByEmail(
+        when(userRepository.existsByEmailIgnoreCase(
             eq("admin@test.com")))
             .thenReturn(false);
         when(passwordEncoder.encode("123456"))
@@ -122,7 +122,7 @@ class AuthServiceImplTest {
 
     @Test
     void register_duplicate_email() {
-        when(userRepository.existsByEmail(
+        when(userRepository.existsByEmailIgnoreCase(
             eq("admin@test.com")))
             .thenReturn(true);
 

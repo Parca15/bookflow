@@ -85,6 +85,17 @@ public class AuthController {
         @PathVariable Long companyId
     ) {
 
+        // Esta ruta no empieza por /api/v1/companies, así que TenantFilter no la
+        // revisa: solo el SUPER_ADMIN puede ver los usuarios de otra empresa.
+        User current = currentUserService.getCurrentUser();
+        boolean superAdmin = current.getRole() != null && current.getRole().getLevel() >= 100;
+        Long ownCompanyId = current.getCompany() == null ? null : current.getCompany().getId();
+        if (!superAdmin && !companyId.equals(ownCompanyId)) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                "No tienes acceso a los usuarios de esta empresa"
+            );
+        }
+
         return ResponseEntity.ok(
             authService.findAllByCompany(companyId)
         );

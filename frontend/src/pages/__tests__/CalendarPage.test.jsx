@@ -35,7 +35,7 @@ vi.mock('../../services/paymentService', () => ({
 const today = toLocalISODate()
 const appointment = {
   id: 42, clientId: 1, employeeId: 5, status: 'SCHEDULED', appointmentDate: today,
-  startTime: '10:00:00', totalPrice: 100000, totalPaid: 0, balance: 100000, services: [{ catalogName: 'Corte' }],
+  startTime: '00:00:00', totalPrice: 100000, totalPaid: 0, balance: 100000, services: [{ catalogName: 'Corte' }],
 }
 
 const setupData = ({ appointments = [appointment], cashOpen = { id: 1, status: 'OPEN' }, clients, employees, catalog } = {}) => {

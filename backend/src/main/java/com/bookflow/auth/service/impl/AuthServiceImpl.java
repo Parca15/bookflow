@@ -48,7 +48,7 @@ public class AuthServiceImpl implements AuthService {
         // El login es solo con email, así que el email debe ser único en todo el
         // sistema. Si se repitiera en otra empresa, findByEmail encontraría dos
         // usuarios y ninguno de los dos podría volver a entrar.
-        if (userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmailIgnoreCase(request.getEmail())) {
             throw new ResourceAlreadyExistsException(
                 "Ya existe un usuario con ese email."
             );
